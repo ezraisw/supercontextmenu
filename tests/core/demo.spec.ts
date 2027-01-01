@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
 
+// High enough to show the whole demo. Otherwise Playwright scrolls before it clicks, and the event of that closes
+// the menu.
+test.use({ viewport: { width: 900, height: 1000 } });
+
 test('the demo opens both menus without jQuery', async ({ page }) => {
   let errors = 0;
   page.on('pageerror', () => errors++);

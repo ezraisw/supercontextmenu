@@ -89,9 +89,16 @@ test('Escape gives focus back', async ({ menu }) => {
 
 test('giving focus back does not scroll the page', async ({ menu }) => {
   await menu.start({ body: fields, css: 'body{height:3000px}', at: null });
-  await menu.page.focus('#start');
-  await menu.page.evaluate(() => window.scrollTo(0, 1500));
-  await menu.page.waitForTimeout(200);
+  // After a normal focus, Firefox can still scroll to the field a moment later. The menu opens only after the
+  // scroll event has arrived, because that event would close it.
+  await menu.page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        document.getElementById('start')!.focus({ preventScroll: true });
+        window.addEventListener('scroll', () => resolve(), { once: true });
+        window.scrollTo(0, 1500);
+      }),
+  );
   await menu.page.evaluate(() => window.openMenu(window.options, { pageX: 120, pageY: 1580 }));
   await menu.page.waitForTimeout(200);
   expect(await menu.isOpen()).toBe(true);
