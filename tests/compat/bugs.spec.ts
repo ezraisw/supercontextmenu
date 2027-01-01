@@ -51,6 +51,8 @@ test('bug 14, updateMenu throws if the row with the open submenu is gone', async
 test('bug 15, an open submenu does not follow its row', async ({ menu }) => {
   await menu.start();
   await menu.row('More').hover();
+  // With the mouse on a row, the old code in WebKit can react to the edit before the result is read. See bug 20.
+  await menu.page.mouse.move(700, 500);
   await menu.page.evaluate(() => {
     window.superCm.addMenuOption(0, { label: 'New' }, 0);
     window.superCm.updateMenu();
@@ -61,6 +63,7 @@ test('bug 15, an open submenu does not follow its row', async ({ menu }) => {
 test('bug 15, an open submenu stays beside another row', async ({ menu }) => {
   await menu.start({ options: [{ label: 'A', submenu: [{ label: 'of A' }] }, { label: 'B', submenu: [{ label: 'of B' }] }] });
   await menu.row('A').hover();
+  await menu.page.mouse.move(700, 500);
   await menu.page.evaluate(() => {
     window.superCm.deleteMenuOption(0, 0);
     window.superCm.updateMenu();

@@ -113,6 +113,14 @@ declare global {
   }
 }
 
+/**
+ * Waits until the page was drawn. On a slow computer, WebKit can send the `resize` event of a new page much later than
+ * its content, and that event closes a menu that is already open. Browsers send it before they draw.
+ */
+export async function untilDrawn(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 export class MenuPage {
   /** How many errors the page threw so far. */
   errors = 0;
@@ -194,6 +202,7 @@ export class MenuPage {
       },
       { options: options as any[], settings, native, menuClass: this.names.menu, target: this.target },
     );
+    await untilDrawn(this.page);
     if (at) await this.openAt(...at);
   }
 

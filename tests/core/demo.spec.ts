@@ -1,13 +1,19 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { untilDrawn } from '../menu-page';
 
 // High enough to show the whole demo. Otherwise Playwright scrolls before it clicks, and the event of that closes
 // the menu.
 test.use({ viewport: { width: 900, height: 1000 } });
 
+async function openDemo(page: Page): Promise<void> {
+  await page.goto('/demo/index.html');
+  await untilDrawn(page);
+}
+
 test('the demo opens both menus without jQuery', async ({ page }) => {
   let errors = 0;
   page.on('pageerror', () => errors++);
-  await page.goto('/demo/index.html');
+  await openDemo(page);
   const menus = page.locator('.scm-menu');
 
   await page.locator('#new').click({ button: 'right' });
@@ -26,7 +32,7 @@ test('the demo opens both menus without jQuery', async ({ page }) => {
 });
 
 test('an item of the demo edits its own menu', async ({ page }) => {
-  await page.goto('/demo/index.html');
+  await openDemo(page);
   for (const [name, next] of [['Add to favorites', 'Remove from favorites'], ['Remove from favorites', 'Add to favorites']]) {
     await page.locator('#new').click({ button: 'right' });
     await page.getByRole('menuitem', { name }).click();

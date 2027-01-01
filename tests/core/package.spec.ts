@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '../menu-page';
+import { expect, test, untilDrawn } from '../menu-page';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = (path: string) => readFileSync(root + path, 'utf8');
@@ -29,6 +29,7 @@ test('every export is a file', () => {
 
 test('only one menu is open across both modules', async ({ page }) => {
   await page.goto('/tests/pages/dist.html');
+  await untilDrawn(page);
   const open = await page.evaluate(() => {
     const menu = new window.ContextMenu({ items: [{ label: 'New' }] });
     const at = { pageX: 50, pageY: 50 };
