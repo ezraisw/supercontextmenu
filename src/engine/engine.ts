@@ -1,8 +1,9 @@
 import { createLevel, drawRows, markRows } from './draw';
 import { listenToKeys } from './keyboard';
-import { usable } from './match';
+import { findRow, usable } from './match';
 import { listenToMouse, type Mouse } from './mouse';
 import { place } from './place';
+import { searchRows } from './search';
 import type { Host, Row } from './types';
 
 /** An open menu or submenu. */
@@ -114,11 +115,12 @@ export class Engine {
     const row = level.list.children[position]!.getBoundingClientRect();
     const list = level.list.getBoundingClientRect();
     const before = level.list.scrollTop;
-    if (row.top < list.top) level.list.scrollTop += row.top - list.top;
-    else if (row.bottom > list.bottom) level.list.scrollTop += row.bottom - list.bottom;
+    // Some browsers only scroll by whole pixels. Rounding outwards shows all of the row there too.
+    if (row.top < list.top) level.list.scrollTop = Math.floor(before + row.top - list.top);
+    else if (row.bottom > list.bottom) level.list.scrollTop = Math.ceil(before + row.bottom - list.bottom);
 
     if (level.list.scrollTop === before) return;
-    // Browsers round the value, so it is read back. That is how the late scroll event is recognized.
+    // The browser can still change the value, so it is read back. That is how the late scroll event is recognized.
     level.scrollTop = level.list.scrollTop;
     this.closeFrom(index + 1);
     this.#mouse!.contentMoved();
@@ -142,6 +144,46 @@ export class Engine {
       if (level !== -1) return { level, position: Array.from(element.parentElement!.children).indexOf(element) };
     }
     return null;
+  }
+
+  /** What the user is searching for, or an empty string. */
+  get #keyword(): string {
+    return this.levels[0]?.input?.value.trim().toLowerCase() ?? '';
+  }
+
+  /** Shows the results while the user types. */
+  #search(): void {
+    this.closeFrom(1);
+    this.#draw(0, null, true);
+    const first = this.#keyword ? this.levels[0]!.rows.findIndex(usable) : -1;
+    if (first === -1) this.clearHighlight();
+    else this.highlight(0, first, 'keyboard');
+    // The menu doesn't move up or down, so that the search box stays where it is.
+    place(this, this.#host, 0, { x: true, y: false });
+    if (first !== -1) this.scrollToRow(0, first);
+    this.#mouse!.contentMoved();
+  }
+
+  /**
+   * Draws the current rows of a level. Returns a function that finds out where a row went.
+   *
+   * `sameObjects` says that the rows can't have been replaced by new objects for the same things.
+   */
+  #draw(index: number, parent: Row | null, sameObjects: boolean): (position: number) => number {
+    const level = this.levels[index]!;
+    const before = level.rows;
+    let rows = this.#host.rows(index, parent);
+    const keyword = index === 0 ? this.#keyword : '';
+    if (keyword) rows = searchRows(rows, keyword, (row) => this.#host.submenuToSearch(row));
+    const now = drawRows(level.list, rows, this.#host.classes);
+    level.rows = now;
+
+    const find = (position: number) => {
+      const row = before[position]!;
+      return findRow(sameObjects ? { ...row, certain: true } : row, position, before, now);
+    };
+    this.#mouse!.rowsChanged(index, find);
+    return find;
   }
 
   #mark(): void {
@@ -172,11 +214,14 @@ export class Engine {
       if (row) this.run(row.level, row.position);
     });
     level.list.addEventListener('scroll', () => this.#mouse!.listScrolled(level));
+    level.input?.addEventListener('input', () => this.#search());
 
     document.body.append(level.element);
-    level.rows = drawRows(level.list, this.#host.rows(index, parent), classes);
+    this.#draw(index, parent, true);
     place(this, this.#host, index, { x: true, y: true });
     this.#mark();
     this.#mouse!.contentMoved();
+    // Without preventScroll, the page could scroll, and that would close the menu.
+    level.input?.focus({ preventScroll: true });
   }
 }

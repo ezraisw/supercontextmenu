@@ -6,6 +6,8 @@ export interface Mouse {
   /** To be called whenever another row can have come under the mouse without the mouse moving. */
   contentMoved(): void;
   rowUnderMouse(): RowPlace | null;
+  /** To be called when a level was drawn again. `find` returns the new position of a row, or -1. */
+  rowsChanged(level: number, find: (position: number) => number): void;
   /** To be called for every scroll event of a list. */
   listScrolled(level: Level): void;
 }
@@ -31,6 +33,12 @@ export function listenToMouse(engine: Engine, signal: AbortSignal): Mouse {
 
   function contentMoved(): void {
     if (entered && !same(entered, rowUnderMouse())) entered = null;
+  }
+
+  function rowsChanged(level: number, find: (position: number) => number): void {
+    if (entered?.level !== level) return;
+    const position = find(entered.position);
+    entered = position === -1 ? null : { level, position };
   }
 
   function moveTo(event: MouseEvent): void {
@@ -95,5 +103,5 @@ export function listenToMouse(engine: Engine, signal: AbortSignal): Mouse {
     { signal },
   );
 
-  return { contentMoved, rowUnderMouse, listScrolled };
+  return { contentMoved, rowUnderMouse, rowsChanged, listScrolled };
 }
