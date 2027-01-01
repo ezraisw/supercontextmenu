@@ -72,7 +72,13 @@ const menu = new ContextMenu({
 });
 ```
 
-TypeScript finds out the type of `data` from your items, including those in submenus. You can also name it. Not every item has to have `data`, so read it with `?.`.
+TypeScript finds out the type of `data` from the items you pass to `new ContextMenu`, including those in submenus. Not every item has to have `data`, so read it with `?.`.
+
+Name the type yourself if those items don't show it, as in `new ContextMenu<User>(...)`. This is the case when
+
+- the menu starts without items, or without `data` in them
+- the items come from `map`, and their `action` reads `item.data`
+- the menu has different kinds of `data`, as in `new ContextMenu<User | Product>(...)`
 
 ```ts
 interface User { id: number; name: string }
@@ -91,7 +97,9 @@ function openFor(user: User, event: MouseEvent) {
 }
 ```
 
-Elsewhere in your code, `MenuItem<User>` is the type of an item. It is either a `MenuOption<User>` or a `MenuSeparator`. `ContextMenuOptions<User>` is the type of what you pass to `new ContextMenu`.
+Elsewhere in your code, `MenuItem<User>` is the type of an item. It is either a `MenuOption<User>` or a `MenuSeparator`. `ContextMenuOptions<User>` is the type of what you pass to `new ContextMenu`. Code that doesn't read `data` can leave out `<User>`, because a plain `ContextMenu` or `MenuItem` stands for any kind.
+
+The types need TypeScript 5.4 or later.
 
 ### Methods
 

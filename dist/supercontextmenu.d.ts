@@ -9,7 +9,7 @@ export interface MenuOption<Data = unknown> {
     /** CSS classes of an icon, such as `fa fa-plus`. */
     icon?: string;
     /** Runs when the item is clicked, or chosen with Enter. */
-    action?: (item: MenuOption<Data>, menu: ContextMenu<Data>) => void;
+    action?(item: MenuOption<NoInfer<Data>>, menu: ContextMenu<NoInfer<Data>>): void;
     /** The items of a submenu. */
     items?: readonly MenuItem<Data>[];
     /** Shows the item faded. It can't be used. */
@@ -18,11 +18,18 @@ export interface MenuOption<Data = unknown> {
     data?: Data;
     separator?: false;
 }
-/** A line between other items. */
+/** A line between other items. It has no label, submenu and so on, but you can read these properties from any item. */
 export interface MenuSeparator {
     /** A name for editing the line later, as for other items. */
     id?: string | null;
     separator: true;
+    label?: undefined;
+    html?: undefined;
+    icon?: undefined;
+    action?: undefined;
+    items?: undefined;
+    disabled?: undefined;
+    data?: undefined;
 }
 /** One row of a menu. */
 export type MenuItem<Data = unknown> = MenuOption<Data> | MenuSeparator;
@@ -56,7 +63,7 @@ export declare class ContextMenu<Data = unknown> {
     close(): void;
     get isOpen(): boolean;
     /** The current items. Use the methods of the menu to change them. */
-    get items(): readonly MenuItem<Data>[];
+    get items(): readonly Readonly<MenuItem<Data>>[];
     /** Replaces all items. Submenus stay open if their item is still there. */
     setItems(items: readonly MenuItem<Data>[]): void;
     /** Changes some properties of an item. A property that is set to `undefined` is removed. */

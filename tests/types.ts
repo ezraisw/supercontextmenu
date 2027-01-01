@@ -38,6 +38,11 @@ export function useContextMenu(): void {
   menu.add({ separator: true, label: 'x' });
   // @ts-expect-error A separator has no submenu.
   menu.add({ separator: true, items: [] });
+  const line = { separator: true as const, label: 'x' };
+  // @ts-expect-error The same holds for a separator that was made earlier.
+  menu.add(line);
+  // @ts-expect-error The items are for reading only, because a change here would skip the checks of `update`.
+  menu.items[0]!.id = 'b';
   // @ts-expect-error This is a typing mistake.
   new ContextMenu({ items: [{ lable: 'x' }] });
   // @ts-expect-error So is this, deeper down.
@@ -53,6 +58,28 @@ export function useGuessedData(users: readonly User[]): void {
   menu.update('x', { data: users[0] });
   // @ts-expect-error The data has to fit.
   menu.update('x', { data: 5 });
+  // @ts-expect-error
+  menu.setItems([{ label: 'A', data: 5 }]);
+  // @ts-expect-error
+  menu.remove({ label: 'A', data: 5 });
+  // @ts-expect-error The menu that an action gets knows the type too.
+  menu.add({ label: 'A', action: (_item, menu) => menu.update('x', { data: 5 }) });
+
+  // Every item has all properties for reading, also if it is a separator.
+  menu.items.find((item) => item.id === 'x')?.data?.name.trim();
+  // @ts-expect-error A user has no path.
+  menu.items[0]?.data?.path;
+
+  // An action doesn't change which type TypeScript finds, even if it takes any item.
+  const log = (item: MenuOption) => console.log(item.label);
+  const shared = new ContextMenu({
+    items: [{ label: 'A', data: users[0], action: (item) => item.data?.name.trim() }, { label: 'B', action: log }],
+  });
+  // @ts-expect-error
+  shared.update('x', { data: 5 });
+  new ContextMenu({
+    items: users.map((user) => ({ label: user.name, data: user, action: (item, menu) => menu.update(item, { disabled: true }) })),
+  });
 
   const deep = new ContextMenu({
     items: [
@@ -84,6 +111,21 @@ export function useNamedData(user: User, file: File): void {
   });
   // @ts-expect-error This is neither a user nor a file.
   mixed.update('x', { data: 5 });
+}
+
+/** Code that doesn't care about the data takes menus and items of any kind, such as a component around the menu. */
+export function useWithoutData(userMenu: ContextMenu<User>, userItems: MenuItem<User>[], event: MouseEvent): void {
+  const openAtMouse = (menu: ContextMenu) => menu.open(event);
+  openAtMouse(userMenu);
+  const component = (props: { items: MenuItem[] }) => new ContextMenu({ items: props.items });
+  const menu: ContextMenu = component({ items: userItems });
+  const log = (item: MenuOption) => console.log(item.label);
+  userMenu.add({ label: 'A', action: log });
+
+  // @ts-expect-error The other way round, the data could be anything.
+  const wrong: ContextMenu<User> = menu;
+  // @ts-expect-error
+  const other: ContextMenu<File> = userMenu;
 }
 
 export function useSuperCm(superCm: SuperCm, users: User[], event: MouseEvent): void {

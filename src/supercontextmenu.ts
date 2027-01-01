@@ -13,8 +13,11 @@ export interface MenuOption<Data = unknown> {
   html?: boolean;
   /** CSS classes of an icon, such as `fa fa-plus`. */
   icon?: string;
+  // This is a method, so that a `ContextMenu<User>` fits where a plain `ContextMenu` is expected. With a property, that
+  // would depend on the order in which TypeScript checks the code, so the type tests may not notice the difference.
+  // Without `NoInfer`, TypeScript would also guess the type of the data from here.
   /** Runs when the item is clicked, or chosen with Enter. */
-  action?: (item: MenuOption<Data>, menu: ContextMenu<Data>) => void;
+  action?(item: MenuOption<NoInfer<Data>>, menu: ContextMenu<NoInfer<Data>>): void;
   /** The items of a submenu. */
   items?: readonly MenuItem<Data>[];
   /** Shows the item faded. It can't be used. */
@@ -24,11 +27,18 @@ export interface MenuOption<Data = unknown> {
   separator?: false;
 }
 
-/** A line between other items. */
+/** A line between other items. It has no label, submenu and so on, but you can read these properties from any item. */
 export interface MenuSeparator {
   /** A name for editing the line later, as for other items. */
   id?: string | null;
   separator: true;
+  label?: undefined;
+  html?: undefined;
+  icon?: undefined;
+  action?: undefined;
+  items?: undefined;
+  disabled?: undefined;
+  data?: undefined;
 }
 
 /** One row of a menu. */
@@ -121,7 +131,7 @@ export class ContextMenu<Data = unknown> {
   }
 
   /** The current items. Use the methods of the menu to change them. */
-  get items(): readonly MenuItem<Data>[] {
+  get items(): readonly Readonly<MenuItem<Data>>[] {
     return this.#tree.items as readonly object[] as readonly MenuItem<Data>[];
   }
 
