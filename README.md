@@ -1,154 +1,255 @@
 # Super Context Menu
-Customizable context menu based on jQuery
 
-**Currently being rewritten**
+Context menus for web pages, with submenus, search, icons and keyboard control. It is plain JavaScript with TypeScript types and needs no other library.
+
+![A context menu with icons and a submenu](https://imgur.com/download/qopz3kl "Example Context Menu")
+
+Version 2 is a rewrite without jQuery. If you already use `superCm`, see [If you already use superCm](#if-you-already-use-supercm).
 
 ## Getting started
-To use Super Context Menu, simply clone or download and include the script along with the style in your HTML.
-Super Context Menu requires jQuery to operate properly!
 
-```HTML
-<link rel="stylesheet" href="<your folder>/context-menu.min.css">
-<script type="application/javascript" src="<your folder>/context-menu.min.js">
+Copy `supercontextmenu.js`, `engine.js` and `style.css` from the [dist](dist) folder into one folder of your project. The first file loads the second, so they have to stay together.
+
+```html
+<link rel="stylesheet" href="supercontextmenu/style.css">
+
+<div id="files">Right-click here</div>
+
+<script type="module">
+  import { ContextMenu } from './supercontextmenu/supercontextmenu.js';
+
+  const menu = new ContextMenu({
+    items: [
+      { label: 'Upload', icon: 'fa fa-upload', action: () => alert('Uploading') },
+      { separator: true },
+      { label: 'Share', items: [
+        { label: 'By email', action: () => alert('Sending an email') },
+        { label: 'As a link', action: () => alert('Copying the link') },
+      ] },
+    ],
+  });
+
+  document.getElementById('files').addEventListener('contextmenu', (event) => {
+    event.preventDefault(); // keeps the browser's own menu away
+    menu.open(event);
+  });
+</script>
 ```
 
-## Basics
-Once included, Super Context Menu provides a superCm object that can be used to customize context menus.
+To see it at work, run the [demo](#development).
+
+## ContextMenu
+
+### Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `items` | `[]` | The items of the menu |
+| `search` | `false` | `true` shows a search box. `{ placeholder: 'Find...' }` also sets its placeholder |
+| `autoClose` | `true` | Closes the menu when an item with an action is clicked |
+
+### Items
+
+| Property | Meaning |
+| --- | --- |
+| `id` | A name for editing the item later. It must be unique in the menu, including its submenus |
+| `label` | The text of the item |
+| `html` | `true` treats `label` as HTML. Never use it with text from other people, because HTML can run scripts |
+| `icon` | CSS classes of an icon, such as `fa fa-plus` from Font Awesome |
+| `action(item, menu)` | Runs when the item is clicked, or chosen with Enter |
+| `items` | The items of a submenu |
+| `disabled` | `true` shows the item faded. It can't be used |
+| `separator` | `true` draws a line and ignores the other properties |
+
+Any other property is your own data. You can read it from `item` in `action`.
+
+```js
+const menu = new ContextMenu({
+  items: [
+    { label: 'Open profile', userId: 'U1234', action: (item) => alert(item.userId) },
+  ],
+});
+```
+
+### Methods
+
+| Name | Meaning |
+| --- | --- |
+| `open(event)` | Opens the menu at `event.pageX` and `event.pageY`. Any object with these two numbers works |
+| `close()` | Closes the menu and its submenus |
+| `isOpen` | `true` while the menu is open |
+| `items` | The current items, for reading only |
+| `setItems(items)` | Replaces all items |
+| `update(target, changes)` | Changes some properties of one item |
+| `add(items, place)` | Adds one item or an array of them. `place` is `{ before: target }` or `{ into: target }`. Without it, they go to the end |
+| `remove(target)` | Removes one item |
+| `destroy()` | Closes the menu and removes everything it added to the page |
+
+A `target` is the `id` of an item, or the `item` that `action` received.
+
+```js
+const menu = new ContextMenu({
+  items: [
+    { id: 'favorite', label: 'Add to favorites' },
+    { id: 'share', label: 'Share' },
+  ],
+});
+
+menu.update('favorite', { label: 'Remove from favorites' });
+menu.add({ id: 'mail', label: 'By email' }, { into: 'share' });
+menu.add({ label: 'Rename' }, { before: 'share' });
+menu.remove('mail');
+```
+
+### Good to know
+
+- For a menu that depends on what was clicked, call `setItems` before `open`.
+- Edits show at once. They keep the highlight, the open submenu, the scroll position and the search text, and they also work while the menu is closed.
+- The menu copies the items you give it, so your own arrays and objects never change. To change an item later, use `update`.
+- `update` can't change an `id`. Setting a property to `undefined` removes it.
+- An unknown `id`, or one that is used twice, throws an error, and nothing changes.
+- Only one menu is open at a time. Opening one closes the other.
+- The menu closes when the user presses Escape or Tab, presses the mouse somewhere else, or scrolls or resizes the window.
+
+### Keyboard and screen readers
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Goes to the previous or next item |
+| Right, Left | Opens a submenu, or goes back |
+| Enter | Chooses the item |
+| Escape | Closes the menu |
+| Tab | Closes the menu and goes on in the page |
+
+An open menu has the keyboard focus. When it closes, the focus goes back to where it was. Menus, items and their states have the ARIA roles and attributes that screen readers need.
+
+## Styling
+
+Set these variables anywhere in your own CSS, for example on `:root`.
+
+| Variable | Default |
+| --- | --- |
+| `--scm-text` | `#616161` |
+| `--scm-highlight` | `#4393E6` |
+| `--scm-background` | `#FFFFFF` |
+| `--scm-highlight-background` | `rgba(67, 147, 230, .1)` |
+| `--scm-border` | `#EEEEEE` |
+| `--scm-font-size` | `11pt` |
+| `--scm-min-width` | `auto` |
+| `--scm-max-height` | `none`, but the menu always stays in the window and scrolls if it has to |
+| `--scm-z-index` | `50` |
+
+```css
+:root {
+  --scm-background: #222;
+  --scm-text: #ddd;
+  --scm-border: #444;
+}
+```
+
+For everything else, use the classes in [style.css](src/style.css). They all start with `scm-`.
+
+## If you already use superCm
+
+`superCm` still works, with the same functions and settings and without jQuery. Replace `context-menu.min.js` and `context-menu.min.css` with the ones from the [dist](dist) folder. If you made your own version of the old stylesheet, you can keep it and replace only the script. The old class names are still there.
+
+```html
+<link rel="stylesheet" href="context-menu.min.css">
+<script src="context-menu.min.js"></script>
+```
+
+In a module, create the object yourself. `compat.js` also needs `engine.js` next to it.
+
+```js
+import { createSuperCm } from './supercontextmenu/compat.js';
+
+const superCm = createSuperCm();
+```
+
+### What is different
+
+Many bugs are gone, among them a page that froze, menus in the wrong place and errors in the console. These changes can affect your page.
+
+- Labels are plain text now, so a label can no longer run scripts. HTML tags and codes such as `&amp;` show up literally. If your labels contain HTML, and none of it comes from other people, `superCm.settings.htmlLabels = true` brings it back.
+- DOM elements and jQuery objects no longer work as labels.
+- Enter in the search box runs the first result. It used to do nothing.
+- A submenu moves along or closes when its option changes.
+- A tall menu that opens under the mouse highlights nothing until the mouse moves.
+- Code of yours that listens on `body`, or on `document` without jQuery, no longer sees `mousedown` and `contextmenu` from inside the menu.
+- jQuery's `.trigger()` on the menu's own elements has no effect anymore, except for `click`.
+- Right-clicking inside the menu no longer shows the browser's own menu, except in the search box.
+- Internet Explorer 11 is not supported anymore.
 
 ### Creating a menu
-To display the context menu on right click, you can use the `contextmenu` event handler. Inside the handler, invoke `superCm.createMenu` while passing the event object to create the menu as you like.
 
-The first argument `options` is an array of object that contains the options to be put in the menu, the second argument `event` is the event object from the event handler parameter.
-
-Be sure to invoke `e.preventDefault()` to prevent browser's context menu from appearing.
-
-```Javascript
-$('#my-div').on('contextmenu', function(e) {
-  e.preventDefault();
-  superCm.createMenu([...], e);
-});
-```
-
-### Structuring the menu
-![Context Menu Example Image](https://imgur.com/download/qopz3kl "Example Context Menu")
-
-The `options` argument accepts an array of object that can be structured as follows:
-
-```Javascript
-var options = [
-  {
-    icon: 'fa fa-plus',   //Icon for the option
-    label: 'Add a new item',   //Label to be displayed for the option
-    action: function(option, contextMenuIndex, optionIndex) {...},   //The callback once clicked
-    submenu: [...],   //An array of object for submenus once hovered
-    disabled: false   //Disabled status of the option
-  },
-  {
-    separator: true   //Menu separator
-  }
-];
-```
-
-### Option properties
-#### Icon
-The `icon` property can be used to specify an icon for the menu option. This property is injected as a class so you can use icon plugins like FontAwesome.
-
-```
-icon: 'fa fa-info'
-```
-
-#### Label
-Self-explanatory, the `label` property is the text displayed for the option.
-
-```
-label: 'Example Option'
-```
-
-#### Action
-This is the callback that is called upon clicking or pressing enter on the option. The callback has three parameter:
-
-`option`: the option object that is selected. It is recommended that this is used over `superCm.getMenuOptions` to obtain the option object as `superCm.getMenuOptions` will obtain the incorrect option object while searching.
-
-`contextMenuIndex`: a zero based index that specifies the selected option's context menu. Zero is the first context menu that appears upon `superCm.createMenu`.
-
-`optionIndex`: a zero based index that specifies the selected option's index.
-
-```
-action: function(option, contextMenuIndex, optionIndex) {
-  alert('You have selected option number ' + optionIndex);
-}
-```
-
-#### Submenu
-The `submenu` property can be used to create submenus that appear upon hover. The property accepts array of objects that has the same structure as usual option object. There is no limit for submenus that can be created.
-
-```
-submenu: [
-  {
-    icon: 'fa fa-exclamation',
-    label: 'Example Suboption 1',
-  },
-  {
-    icon: 'fa fa-question',
-    label: 'Example Suboption 2',
-  }
-]
-```
-
-#### Disabled
-This property signifies that the option is disabled and cannot be clicked. The action callback will also be disabled.
-
-```
-disabled: true
-```
-
-#### Separator
-Creates a separator line. Adding this property will disable any other option property.
-
-```
-separator: true
-```
-
-#### Custom properties
-You can also add your own properties to the option object. This allows data to be stored on each option and be obtained later either through the `option` parameter in the action callback, the `this` keyword, or the `superCm.getMenuOptions` function.
-
-```Javascript
-function process(option) {
-  alert('Processing user with ID ' + option.userId + ' and role ' + option.role);
-  superCm.destroyMenu();
-}
-
-$(document).on('contextmenu', function(e) {
-  e.preventDefault();
+```js
+document.addEventListener('contextmenu', (event) => {
+  event.preventDefault();
   superCm.createMenu([
     {
-      icon: 'fa fa-user',
-      label: 'User 1',
-      action: process,
-      userId: 'U1234EX',
-      role: 'Admin'
+      icon: 'fa fa-plus',
+      label: 'Add a new item',
+      action(option, contextMenuIndex, optionIndex) {
+        alert('You chose option number ' + optionIndex);
+      },
     },
-    {
-      icon: 'fa fa-user',
-      label: 'User 2',
-      action: process,
-      userId: 'U8484PL',
-      role: 'Member'
-    }
-  ], e);
+    { separator: true },
+    { label: 'More', submenu: [{ label: 'Inside' }] },
+    { label: 'Not now', disabled: true },
+  ], event);
 });
 ```
+
+`createMenu` also takes jQuery events. In `action`, `option` and `this` are your own option object, `contextMenuIndex` is 0 for the first menu and one more for each submenu, and `optionIndex` is the position in that menu. After a search, it is the position in the results, so use `option` to find out what was chosen.
+
+### Settings
+
+Change the properties of `superCm.settings` one by one.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `minWidth`, `maxHeight` | `null` | A number of pixels, or a CSS length such as `'20em'` |
+| `autoClose` | `false` | Closes the menu when an option with an action is clicked |
+| `searchBar` | `false` | Shows a search box in the next menu |
+| `searchBarPlaceholder` | `'Search...'` | The placeholder of the search box |
+| `zIndex` | `50` | The z-index of the first menu. Each submenu has one more |
+| `htmlLabels` | `false` | Treats all labels as HTML |
 
 ### Functions
 
-1. `superCm.createMenu(options, event)`
-2. `superCm.destroyMenu()`
-3. `superCm.updateMenu(repositionX = true, repositionY = true)`
-4. `superCm.updateMenuIndex(index, repositionX = true, repositionY = true)`
-5. `superCm.getMenuOptions(contextMenuIndex)`
-6. `superCm.addMenuOption(contextMenuIndex, option, index?)`
-7. `superCm.addMenuOptions(contextMenuIndex, options, index?)`
-8. `superCm.deleteMenuOption(contextMenuIndex, index)`
-9. `superCm.setMenuOption(contextMenuIndex, index, option)`
-10. `superCm.setMenuOptions(contextMenuIndex, options)`
-11. `superCm.isOpen()`
+`level` is 0 for the first menu and one more for each submenu. Changes to options show after `updateMenu()`. Functions with a `level` throw an error if that level isn't open.
+
+| Function | What it does |
+| --- | --- |
+| `createMenu(options, event)` | Opens a menu |
+| `destroyMenu()` | Closes it |
+| `isOpen()` | Whether a menu is open |
+| `updateMenu(moveX = true, moveY = true)` | Shows the changes in all levels. `false` stops them from moving in that direction |
+| `updateMenuIndex(level, moveX = true, moveY = true)` | The same for one level |
+| `getMenuOptions(level)` | Returns the options of a level |
+| `setMenuOptions(level, options)` | Replaces all options of a level |
+| `setMenuOption(level, position, option)` | Replaces one option |
+| `addMenuOption(level, option, position)` | Adds an option, at the end if there is no position |
+| `addMenuOptions(level, options, position)` | Adds several options |
+| `deleteMenuOption(level, position)` | Removes an option |
+
+## Development
+
+```bash
+npm ci
+npx playwright install --with-deps
+npm test
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Opens the demo |
+| `npm test` | Builds `dist` and runs all tests in Chromium, Firefox and WebKit |
+| `npm run build` | Builds `dist`, which is part of the repository |
+| `npm run check` | Checks the types |
+
+The tests in `tests/shared` and `tests/compat` also run against the old jQuery version in `tests/legacy`, to make sure that `superCm` still behaves the same.
+
+## License
+
+[MIT](LICENSE)

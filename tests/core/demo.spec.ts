@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+
+test('the demo opens both menus without jQuery', async ({ page }) => {
+  let errors = 0;
+  page.on('pageerror', () => errors++);
+  await page.goto('/demo/index.html');
+  const menus = page.locator('.scm-menu');
+
+  await page.locator('#new').click({ button: 'right' });
+  await expect(menus).toHaveCount(1);
+  await expect(page.locator('.scm-search > input')).toBeFocused();
+  await page.getByRole('menuitem', { name: 'Share' }).hover();
+  await expect(menus).toHaveCount(2);
+
+  await page.keyboard.press('Escape');
+  await expect(menus).toHaveCount(0);
+  await page.locator('#old').click({ button: 'right' });
+  await expect(page.locator('.context-menu')).toHaveCount(1);
+
+  expect(await page.evaluate(() => 'jQuery' in window)).toBe(false);
+  expect(errors).toBe(0);
+});
+
+test('an item of the demo edits its own menu', async ({ page }) => {
+  await page.goto('/demo/index.html');
+  for (const [name, next] of [['Add to favorites', 'Remove from favorites'], ['Remove from favorites', 'Add to favorites']]) {
+    await page.locator('#new').click({ button: 'right' });
+    await page.getByRole('menuitem', { name }).click();
+    await expect(page.locator('#log')).toHaveText(name!);
+    await page.locator('#new').click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: next })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+});

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Super Context Menu</title>
+  <link rel="stylesheet" href="../dist/style.css">
+  <style>
+    body {
+      max-width: 44rem;
+      margin: 3rem auto;
+      padding: 0 1rem;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #333;
+    }
+    .area {
+      display: grid;
+      place-items: center;
+      height: 11rem;
+      margin: 1rem 0 2.5rem;
+      border: 2px dashed #bbb;
+      border-radius: 8px;
+      user-select: none;
+    }
+    /* Any icon font works. These icons are only characters. */
+    .icon { font-style: normal; }
+    .icon-mail::before { content: "\2709"; }
+    .icon-star::before { content: "\2605"; }
+    .icon-cut::before { content: "\2702"; }
+    .icon-edit::before { content: "\270E"; }
+  </style>
+</head>
+<body>
+  <h1>Super Context Menu</h1>
+  <p>Right-click the two areas below. You last chose “<output id="log">nothing</output>”.</p>
+
+  <h2>ContextMenu</h2>
+  <div class="area" id="new">Right-click here</div>
+
+  <h2>superCm</h2>
+  <p>The functions of the jQuery version, without jQuery.</p>
+  <div class="area" id="old">Right-click here</div>
+
+  <script type="module">
+    import { ContextMenu } from '../dist/supercontextmenu.js';
+    import { createSuperCm } from '../dist/compat.js';
+
+    const log = (text) => { document.getElementById('log').textContent = text; };
+    const show = (item) => log(item.label);
+
+    const menu = new ContextMenu({
+      search: true,
+      items: [
+        { label: 'Rename', icon: 'icon icon-edit', action: show },
+        { label: 'Cut', icon: 'icon icon-cut', action: show },
+        { label: 'Paste', disabled: true, action: show },
+        { separator: true },
+        {
+          label: 'Share',
+          items: [
+            { label: 'By email', icon: 'icon icon-mail', action: show },
+            { label: 'As a link', items: [{ label: 'For one day', action: show }, { label: 'Forever', action: show }] },
+          ],
+        },
+        {
+          id: 'favorite',
+          label: 'Add to favorites',
+          icon: 'icon icon-star',
+          favorite: false,
+          action: (item, menu) => {
+            log(item.label);
+            const favorite = !item.favorite;
+            menu.update(item, { favorite, label: favorite ? 'Remove from favorites' : 'Add to favorites' });
+          },
+        },
+      ],
+    });
+    document.getElementById('new').addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      menu.open(event);
+    });
+
+    const superCm = createSuperCm();
+    superCm.settings.searchBar = true;
+    superCm.settings.autoClose = true;
+    const options = [
+      { label: 'Rename', icon: 'icon icon-edit', action: show },
+      { label: 'Cut', icon: 'icon icon-cut', action: show },
+      { label: 'Paste', disabled: true, action: show },
+      { separator: true },
+      {
+        label: 'Share',
+        submenu: [
+          { label: 'By email', icon: 'icon icon-mail', action: show },
+          { label: 'As a link', submenu: [{ label: 'For one day', action: show }, { label: 'Forever', action: show }] },
+        ],
+      },
+    ];
+    document.getElementById('old').addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      superCm.createMenu(options, event);
+    });
+  </script>
+</body>
+</html>

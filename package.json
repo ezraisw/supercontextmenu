@@ -25,6 +25,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
+    "dev": "vite --open /demo/",
     "test": "npm run build && playwright test"
   },
   "devDependencies": {
