@@ -1,7 +1,8 @@
 import { expect, fruit, nested, rows, test, type MenuPage, type Start } from '../menu-page';
 
 // Each test compares one exact result. `menu.both` holds the one of the old code and the one of the new code,
-// so a test passes on the old code only if the bug really shows up. The numbers are those of the design document.
+// so a test passes on the old code only if the bug really shows up. The tests for one bug share a number, here
+// and in tests/compat/bugs.spec.ts.
 
 const searchBar = { searchBar: true };
 const labels = async (menu: MenuPage) => (await menu.log()).map((entry) => entry.label);
