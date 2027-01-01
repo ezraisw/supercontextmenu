@@ -5,8 +5,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "npm run build && playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.66",

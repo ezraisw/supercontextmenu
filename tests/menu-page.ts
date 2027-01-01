@@ -138,9 +138,12 @@ export class MenuPage {
       await this.page.evaluate((body) => document.body.insertAdjacentHTML('beforeend', body), start.body ?? '');
     } else {
       await this.page.setContent(`<!doctype html><style>${style}</style>${start.body ?? ''}`);
-      await this.page.addScriptTag({ path: jqueryFile });
-      await this.page.addStyleTag({ path: file('./legacy/context-menu.min.css') });
-      await this.page.addScriptTag({ path: file('./legacy/context-menu.js') });
+      const old = this.target === 'old';
+      if (old || start.jquery) await this.page.addScriptTag({ path: jqueryFile });
+      await this.page.addStyleTag({
+        path: file(old || start.oldStylesheet ? './legacy/context-menu.min.css' : '../dist/context-menu.min.css'),
+      });
+      await this.page.addScriptTag({ path: file(old ? './legacy/context-menu.js' : '../dist/context-menu.min.js') });
     }
 
     await this.page.evaluate(
