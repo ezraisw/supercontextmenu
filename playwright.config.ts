@@ -16,6 +16,7 @@ export default defineConfig<{ target: Target }>({
       { name: `old-${name}`, testMatch: /tests\/(shared|compat)\/.*\.spec\.ts/, use: { browserName, target: 'old' as const } },
       { name: `new-${name}`, testMatch: /tests\/(shared|compat)\/.*\.spec\.ts/, use: { browserName, target: 'superCm' as const } },
       { name: `core-${name}`, testMatch: /tests\/(shared|core)\/.*\.spec\.ts/, use: { browserName, target: 'ContextMenu' as const } },
+      { name: `parity-${name}`, testMatch: /tests\/parity\/.*\.spec\.ts/, use: { browserName } },
     ];
   }),
 });
