@@ -85,6 +85,15 @@ function drawRow(element: Element, row: Row, classes: Classes): void {
   }
 }
 
+/** Shows which row is highlighted and which one has its submenu open. Position -1 means none. */
+export function markRows(list: HTMLElement, highlighted: number, open: number, classes: Classes): void {
+  Array.from(list.children).forEach((element, position) => {
+    for (const name of classes.active.split(' ')) element.classList.toggle(name, position === highlighted);
+    for (const name of classes.open.split(' ')) element.classList.toggle(name, position === open);
+    if (element.hasAttribute('aria-expanded')) element.setAttribute('aria-expanded', String(position === open));
+  });
+}
+
 function setAttribute(element: Element, name: string, value: string | null): void {
   if (value === null) element.removeAttribute(name);
   else element.setAttribute(name, value);

@@ -1,5 +1,7 @@
-import { createLevel, drawRows } from './draw';
+import { createLevel, drawRows, markRows } from './draw';
 import { listenToKeys } from './keyboard';
+import { usable } from './match';
+import { listenToMouse, type Mouse } from './mouse';
 import { place } from './place';
 import type { Host, Row } from './types';
 
@@ -20,10 +22,13 @@ export interface Level {
   scrollTop: number;
 }
 
-/** The level the keyboard works in. Position -1 means that none of its rows is highlighted. */
-export interface Active {
+export interface RowPlace {
   level: number;
   position: number;
+}
+
+/** The level the keyboard works in. Position -1 means that none of its rows is highlighted. */
+export interface Active extends RowPlace {
   by: 'mouse' | 'keyboard';
 }
 
@@ -38,6 +43,7 @@ export class Engine {
   active: Active | null = null;
   #host: Host;
   #listeners = new AbortController();
+  #mouse: Mouse | null = null;
 
   constructor(host: Host) {
     this.#host = host;
@@ -58,6 +64,7 @@ export class Engine {
     window.addEventListener('scroll', () => this.close(), { signal });
     window.addEventListener('resize', () => this.close(), { signal });
     listenToKeys(this, signal);
+    this.#mouse = listenToMouse(this, signal);
     this.#openLevel(null);
   }
 
@@ -70,11 +77,61 @@ export class Engine {
 
   /** Closes this level and all deeper ones. */
   closeFrom(level: number): void {
+    if (this.levels.length <= level) return;
     while (this.levels.length > level) {
       this.levels.pop()!.element.remove();
       this.#host.levelClosed?.(this.levels.length);
     }
     if (this.active && this.active.level >= level) this.active = null;
+    if (level === 0) return;
+    this.levels[level - 1]!.openPosition = -1;
+    this.#mark();
+    this.#mouse!.contentMoved();
+  }
+
+  /** Opens the submenu of a row. Nothing happens if it is already open. */
+  openSubmenu(level: number, position: number): void {
+    const parent = this.levels[level]!;
+    if (parent.openPosition === position) return;
+    this.closeFrom(level + 1);
+    parent.openPosition = position;
+    this.#openLevel(parent.rows[position]!);
+  }
+
+  highlight(level: number, position: number, by: Active['by']): void {
+    this.active = { level, position, by };
+    this.#mark();
+  }
+
+  clearHighlight(): void {
+    this.active = null;
+    this.#mark();
+  }
+
+  /** Does what a click on a row does. */
+  run(level: number, position: number): void {
+    const row = this.levels[level]!.rows[position];
+    const action = usable(row) && this.#host.action(row, level, position);
+    if (!action) return;
+    if (this.#host.autoClose()) this.close();
+    else this.closeFrom(level + 1);
+    // This comes last, because the action may do anything, such as opening another menu.
+    action();
+  }
+
+  /** Where the row is that contains this element of the page, or `null` if none does. */
+  locate(target: EventTarget | null): RowPlace | null {
+    for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {
+      const level = this.levels.findIndex(({ list }) => list === element.parentElement);
+      if (level !== -1) return { level, position: Array.from(element.parentElement!.children).indexOf(element) };
+    }
+    return null;
+  }
+
+  #mark(): void {
+    this.levels.forEach(({ list, openPosition }, index) => {
+      markRows(list, this.active?.level === index ? this.active.position : -1, openPosition, this.#host.classes);
+    });
   }
 
   /** Opens the next level. `parent` is the row it belongs to. */
@@ -94,9 +151,16 @@ export class Engine {
       // The menu of the browser stays available in the search box, because people paste there.
       if (event.target !== level.input) event.preventDefault();
     });
+    level.element.addEventListener('click', (event) => {
+      const row = this.locate(event.target);
+      if (row) this.run(row.level, row.position);
+    });
+    level.list.addEventListener('scroll', () => this.#mouse!.listScrolled(level));
 
     document.body.append(level.element);
     level.rows = drawRows(level.list, this.#host.rows(index, parent), classes);
     place(this, this.#host, index, { x: true, y: true });
+    this.#mark();
+    this.#mouse!.contentMoved();
   }
 }
