@@ -1,0 +1,19 @@
+{
+  "name": "supercontextmenu",
+  "version": "2.0.0",
+  "description": "Context menus with submenus, search and keyboard control, without dependencies",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66",
+    "@types/node": "^26.6.12",
+    "jquery": "3.8.0",
+    "lightningcss": "1.33",
+    "typescript": "7.1",
+    "vite": "8.4"
+  }
+}
