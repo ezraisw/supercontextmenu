@@ -45,6 +45,8 @@ export class Engine {
   active: Active | null = null;
   #host: Host;
   #listeners = new AbortController();
+  /** Whether the handlers of the page on document run after those of the menu. See `listenFromNowOn`. */
+  #listensAlways = false;
   #mouse: Mouse | null = null;
   /** What had the focus before the menu opened. */
   #focusedBefore: Element | null = null;
@@ -72,14 +74,32 @@ export class Engine {
     this.#focusedBefore = document.activeElement;
     this.#listeners = new AbortController();
     const { signal } = this.#listeners;
-    // The browser gives the focus to whatever was pressed.
-    document.addEventListener('mousedown', () => this.close(false), { signal });
-    window.addEventListener('scroll', () => this.close(), { signal });
-    window.addEventListener('resize', () => this.close(), { signal });
-    listenToKeys(this, signal);
+    if (!this.#listensAlways) {
+      this.#listen({ signal });
+      // The keys come first here, so that shortcuts of the page can see that the menu used them.
+      listenToKeys(this, { signal, capture: true });
+    }
     this.#mouse = listenToMouse(this, signal);
     this.#openLevel(null);
     this.focusLevel(0);
+  }
+
+  /**
+   * Listens to the page all the time, and not only while a menu is open. Handlers that the page adds later then run
+   * after those of the menu, so they find the menu closed and its keys used, as in the jQuery version.
+   */
+  listenFromNowOn(): void {
+    this.#listensAlways = true;
+    this.#listen({});
+    listenToKeys(this, {});
+  }
+
+  /** Closes the menu when something happens outside. */
+  #listen(options: AddEventListenerOptions): void {
+    // The browser gives the focus to whatever was pressed.
+    document.addEventListener('mousedown', () => this.close(false), options);
+    window.addEventListener('scroll', () => this.close(), options);
+    window.addEventListener('resize', () => this.close(), options);
   }
 
   /** Closes the menu. The focus goes back to where it was, unless the page has moved it in the meantime. */
@@ -89,13 +109,18 @@ export class Engine {
     this.#listeners.abort();
     this.closeFrom(0);
     current = null;
-    if (hasFocus && returnFocus && this.#focusedBefore instanceof HTMLElement) this.#focusedBefore.focus({ preventScroll: true });
+    // Not only HTML elements can have the focus, but also SVG ones.
+    if (hasFocus && returnFocus) (this.#focusedBefore as HTMLOrSVGElement | null)?.focus?.({ preventScroll: true });
   }
 
   /** Closes this level and all deeper ones. */
   closeFrom(level: number): void {
     if (this.levels.length <= level) return;
-    if (level > 0 && levelWithFocus(this.levels) >= level) this.focusLevel(level - 1);
+    if (level > 0 && levelWithFocus(this.levels) >= level) {
+      this.focusLevel(level - 1);
+      // The page can answer a moving focus by closing the whole menu.
+      if (this.levels.length <= level) return;
+    }
     while (this.levels.length > level) {
       this.levels.pop()!.element.remove();
       this.#host.levelClosed?.(this.levels.length);
@@ -110,17 +135,20 @@ export class Engine {
   }
 
   /** Moves the keyboard focus into a level, if this menu takes the focus at all. */
-  focusLevel(level: number): void {
-    if (this.#host.ownsFocus) focusLevel(this.levels[level]!);
+  focusLevel(index: number): void {
+    const level = this.levels[index];
+    if (this.#host.ownsFocus && level) focusLevel(level);
   }
 
-  /** Opens the submenu of a row. Nothing happens if it is already open. */
-  openSubmenu(level: number, position: number): void {
+  /** Opens the submenu of a row. Returns `false` if it is already open. */
+  openSubmenu(level: number, position: number): boolean {
     const parent = this.levels[level]!;
-    if (parent.openPosition === position) return;
+    if (parent.openPosition === position) return false;
     this.closeFrom(level + 1);
+    if (!this.levels.includes(parent)) return false;
     parent.openPosition = position;
     this.#openLevel(parent.rows[position]!);
+    return true;
   }
 
   highlight(level: number, position: number, by: Active['by']): void {
@@ -175,6 +203,8 @@ export class Engine {
     for (let index = level ?? 0; index < this.levels.length; index++) {
       // Deeper levels still have to follow their rows.
       if (index <= last) this.#redrawLevel(index);
+      // A submenu that closed moved the focus, and the page can answer that by closing the whole menu.
+      if (!this.levels.length) return;
       place(this, this.#host, index, { x, y });
     }
 
@@ -245,8 +275,11 @@ export class Engine {
     let rows = this.#host.rows(index, parent);
     const keyword = index === 0 ? this.#keyword : '';
     if (keyword) rows = searchRows(rows, keyword, (row) => this.#host.submenuToSearch(row));
+    const scrollTop = level.list.scrollTop;
     const now = drawRows(level.list, rows, this.#host.classes);
     level.rows = now;
+    // A list that became shorter can't stay where it was. That is not the user scrolling.
+    if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
 
     const find = (position: number) => {
       const row = before[position]!;

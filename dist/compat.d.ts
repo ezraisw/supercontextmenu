@@ -1,7 +1,7 @@
 /** One row of a menu. Any other property is your own data, and you can read it from `option` in `action`. */
 export interface SuperCmOption {
     /** Plain text, unless `settings.htmlLabels` is `true`. */
-    label?: string;
+    label?: string | null;
     /** CSS classes of an icon, such as `fa fa-plus`. */
     icon?: string;
     /** Runs when the option is clicked, or chosen with Enter. */
@@ -10,7 +10,7 @@ export interface SuperCmOption {
     disabled?: boolean;
     /** Draws a line and ignores the other properties. */
     separator?: boolean;
-    [data: string]: unknown;
+    [data: string]: any;
 }
 /** Change these properties one by one. Replacing the whole object has no effect. */
 export interface SuperCmSettings {

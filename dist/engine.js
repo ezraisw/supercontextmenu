@@ -129,9 +129,9 @@ function findRow(row, position, before, now) {
 }
 // src/engine/keyboard.ts
 /** Handles the keys of an open menu, wherever the focus is. */
-function listenToKeys(engine, signal) {
+function listenToKeys(engine, options) {
 	document.addEventListener("keydown", (event) => {
-		if (event.isComposing) return;
+		if (event.isComposing || event.keyCode === 229) return;
 		if (!engine.isOpen) return engine.close();
 		const { active } = engine;
 		const row = active ? engine.levels[active.level].rows[active.position] : void 0;
@@ -144,8 +144,7 @@ function listenToKeys(engine, signal) {
 			case "ArrowRight":
 				if (!active || !row?.submenu) break;
 				event.preventDefault();
-				engine.openSubmenu(active.level, active.position);
-				engine.focusLevel(active.level + 1);
+				if (engine.openSubmenu(active.level, active.position)) engine.focusLevel(active.level + 1);
 				break;
 			case "ArrowLeft": {
 				if (!active || active.level === 0) break;
@@ -153,6 +152,7 @@ function listenToKeys(engine, signal) {
 				const parent = active.level - 1;
 				const position = engine.levels[parent].openPosition;
 				engine.closeFrom(active.level);
+				if (!engine.isOpen) break;
 				engine.highlight(parent, position, "keyboard");
 				engine.focusLevel(parent);
 				break;
@@ -166,7 +166,7 @@ function listenToKeys(engine, signal) {
 				break;
 			case "Tab": if (engine.ownsFocus) engine.close();
 		}
-	}, { signal });
+	}, options);
 }
 /** Highlights the next usable row, and starts over at the other end. Nothing happens if there is none. */
 function moveHighlight(engine, step) {
@@ -256,6 +256,16 @@ function listenToMouse(engine, signal) {
 	document.addEventListener("mouseover", (event) => {
 		if (hasMoved && !isAtPointer(event)) moveTo(event);
 	}, options);
+	document.addEventListener("wheel", (event) => {
+		pointer = {
+			x: event.clientX,
+			y: event.clientY
+		};
+		hasMoved = true;
+	}, {
+		...options,
+		passive: true
+	});
 	document.documentElement.addEventListener("mouseleave", () => {
 		pointer = null;
 		pointAt(null);
@@ -290,12 +300,27 @@ function outerSize(element, name) {
 		style.borderBottomWidth
 	]).reduce((sum, value) => sum + (parseFloat(value) || 0), size);
 }
+/**
+* Where `left: 0` and `top: 0` are, seen from the corner of the page. It isn't the corner itself if the body is
+* positioned. A plain element measures it, because the menu can have a margin or an animation from the page's CSS.
+*/
+function findOrigin() {
+	const probe = document.createElement("div");
+	probe.style.cssText = "all:initial!important;position:absolute!important;left:0!important;top:0!important";
+	document.body.append(probe);
+	const { left, top } = probe.getBoundingClientRect();
+	probe.remove();
+	return {
+		x: left + window.scrollX,
+		y: top + window.scrollY
+	};
+}
 /** Sizes a level and puts it where it belongs. The steps depend on each other, so their order matters. */
 function place(engine, host, index, moves) {
 	const level = engine.levels[index];
 	const { element, list } = level;
 	const { style } = element;
-	const { clientWidth, clientHeight } = document.documentElement;
+	const { clientWidth, clientHeight } = document.scrollingElement ?? document.documentElement;
 	const view = {
 		left: window.scrollX,
 		top: window.scrollY,
@@ -310,11 +335,7 @@ function place(engine, host, index, moves) {
 	const limit = getComputedStyle(element).maxHeight;
 	style.left = "0px";
 	style.top = "0px";
-	const corner = element.getBoundingClientRect();
-	const origin = {
-		x: corner.left + view.left,
-		y: corner.top + view.top
-	};
+	const origin = findOrigin();
 	const width = outerSize(element, "width");
 	const height = outerSize(element, "height");
 	const fitsX = (x) => x - view.left + width < view.width;
@@ -373,6 +394,8 @@ var Engine = class {
 	active = null;
 	#host;
 	#listeners = new AbortController();
+	/** Whether the handlers of the page on document run after those of the menu. See `listenFromNowOn`. */
+	#listensAlways = false;
 	#mouse = null;
 	/** What had the focus before the menu opened. */
 	#focusedBefore = null;
@@ -399,13 +422,31 @@ var Engine = class {
 		this.#focusedBefore = document.activeElement;
 		this.#listeners = new AbortController();
 		const { signal } = this.#listeners;
-		document.addEventListener("mousedown", () => this.close(false), { signal });
-		window.addEventListener("scroll", () => this.close(), { signal });
-		window.addEventListener("resize", () => this.close(), { signal });
-		listenToKeys(this, signal);
+		if (!this.#listensAlways) {
+			this.#listen({ signal });
+			listenToKeys(this, {
+				signal,
+				capture: true
+			});
+		}
 		this.#mouse = listenToMouse(this, signal);
 		this.#openLevel(null);
 		this.focusLevel(0);
+	}
+	/**
+	* Listens to the page all the time, and not only while a menu is open. Handlers that the page adds later then run
+	* after those of the menu, so they find the menu closed and its keys used, as in the jQuery version.
+	*/
+	listenFromNowOn() {
+		this.#listensAlways = true;
+		this.#listen({});
+		listenToKeys(this, {});
+	}
+	/** Closes the menu when something happens outside. */
+	#listen(options) {
+		document.addEventListener("mousedown", () => this.close(false), options);
+		window.addEventListener("scroll", () => this.close(), options);
+		window.addEventListener("resize", () => this.close(), options);
 	}
 	/** Closes the menu. The focus goes back to where it was, unless the page has moved it in the meantime. */
 	close(returnFocus = true) {
@@ -414,12 +455,15 @@ var Engine = class {
 		this.#listeners.abort();
 		this.closeFrom(0);
 		current = null;
-		if (hasFocus && returnFocus && this.#focusedBefore instanceof HTMLElement) this.#focusedBefore.focus({ preventScroll: true });
+		if (hasFocus && returnFocus) this.#focusedBefore?.focus?.({ preventScroll: true });
 	}
 	/** Closes this level and all deeper ones. */
 	closeFrom(level) {
 		if (this.levels.length <= level) return;
-		if (level > 0 && levelWithFocus(this.levels) >= level) this.focusLevel(level - 1);
+		if (level > 0 && levelWithFocus(this.levels) >= level) {
+			this.focusLevel(level - 1);
+			if (this.levels.length <= level) return;
+		}
 		while (this.levels.length > level) {
 			this.levels.pop().element.remove();
 			this.#host.levelClosed?.(this.levels.length);
@@ -435,16 +479,19 @@ var Engine = class {
 		this.#mouse.contentMoved();
 	}
 	/** Moves the keyboard focus into a level, if this menu takes the focus at all. */
-	focusLevel(level) {
-		if (this.#host.ownsFocus) focusLevel(this.levels[level]);
+	focusLevel(index) {
+		const level = this.levels[index];
+		if (this.#host.ownsFocus && level) focusLevel(level);
 	}
-	/** Opens the submenu of a row. Nothing happens if it is already open. */
+	/** Opens the submenu of a row. Returns `false` if it is already open. */
 	openSubmenu(level, position) {
 		const parent = this.levels[level];
-		if (parent.openPosition === position) return;
+		if (parent.openPosition === position) return false;
 		this.closeFrom(level + 1);
+		if (!this.levels.includes(parent)) return false;
 		parent.openPosition = position;
 		this.#openLevel(parent.rows[position]);
+		return true;
 	}
 	highlight(level, position, by) {
 		this.active = {
@@ -497,6 +544,7 @@ var Engine = class {
 		const last = level ?? 1e400;
 		for (let index = level ?? 0; index < this.levels.length; index++) {
 			if (index <= last) this.#redrawLevel(index);
+			if (!this.levels.length) return;
 			place(this, this.#host, index, {
 				x,
 				y
@@ -567,8 +615,10 @@ var Engine = class {
 		let rows = this.#host.rows(index, parent);
 		const keyword = index === 0 ? this.#keyword : "";
 		if (keyword) rows = searchRows(rows, keyword, (row) => this.#host.submenuToSearch(row));
+		const scrollTop = level.list.scrollTop;
 		const now = drawRows(level.list, rows, this.#host.classes);
 		level.rows = now;
+		if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
 		const find = (position) => {
 			const row = before[position];
 			return findRow(sameObjects ? {

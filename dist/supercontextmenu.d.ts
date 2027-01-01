@@ -1,9 +1,9 @@
 /** One row of a menu. Any other property is your own data, and you can read it from `item` in `action`. */
 export interface MenuItem {
     /** A name for editing the item later. It must be unique in the menu, including its submenus. */
-    id?: string;
+    id?: string | null;
     /** Plain text, unless `html` is `true`. */
-    label?: string;
+    label?: string | null;
     /** Treats the label as HTML. Never use this with text from other people. */
     html?: boolean;
     /** CSS classes of an icon, such as `fa fa-plus`. */
@@ -11,15 +11,15 @@ export interface MenuItem {
     /** Runs when the item is clicked, or chosen with Enter. */
     action?: (item: MenuItem, menu: ContextMenu) => void;
     /** The items of a submenu. */
-    items?: MenuItem[];
+    items?: readonly MenuItem[];
     /** Shows the item faded. It can't be used. */
     disabled?: boolean;
     /** Draws a line and ignores the other properties. */
     separator?: boolean;
-    [data: string]: unknown;
+    [data: string]: any;
 }
 export interface MenuOptions {
-    items?: MenuItem[];
+    items?: readonly MenuItem[];
     /** Shows a search box above the items. */
     search?: boolean | {
         placeholder?: string;

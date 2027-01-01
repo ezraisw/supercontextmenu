@@ -78,6 +78,11 @@ test('update replaces a submenu with a copy', () => {
   expect(items.items[1]!.items![0]).not.toBe(mine[0]);
 });
 
+test('items without an id can have null there, as in data from a database', () => {
+  const items = new ItemTree([{ id: null, label: 'A' }, { id: null, label: 'B' }] as unknown as MenuItem[]);
+  expect(items.items).toHaveLength(2);
+});
+
 const mistakes: [string, string, (items: ItemTree) => void][] = [
   ['adding an id that exists', 'Duplicate id "b1"', (items) => items.add({ id: 'b1' })],
   ['adding the same id twice', 'Duplicate id "x"', (items) => items.add([{ id: 'x' }, { items: [{ id: 'x' }] }])],

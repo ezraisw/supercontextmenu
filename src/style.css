@@ -18,9 +18,6 @@
   display: flex;
   flex-direction: column;
   position: absolute;
-  z-index: var(--scm-z-index, 50);
-  min-width: var(--scm-min-width, auto);
-  max-height: var(--scm-max-height, none);
   background-color: var(--scm-background, #FFFFFF);
   box-sizing: border-box;
   box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--scm-border, #EEEEEE);
@@ -30,6 +27,17 @@
   overflow: hidden;
   user-select: none;
   animation: 0.1s scm-fade;
+}
+
+/* Only ContextMenu has this class. The jQuery version had no such rules, so superCm must not have them either. */
+.scm-sized {
+  z-index: var(--scm-z-index, 50);
+  min-width: var(--scm-min-width, auto);
+  max-height: var(--scm-max-height, none);
+}
+
+.scm-sized > .scm-list:focus {
+  outline: none;
 }
 
 .scm-search {
@@ -64,10 +72,6 @@
   padding: 6px 0;
   overflow-x: hidden;
   overflow-y: auto;
-}
-
-.scm-list:focus {
-  outline: none;
 }
 
 .scm-list::-webkit-scrollbar {

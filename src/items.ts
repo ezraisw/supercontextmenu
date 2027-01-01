@@ -15,10 +15,10 @@ function* allItems(items: unknown): Generator<MenuItem> {
 }
 
 /** Throws if an id is used twice, or is one of those already taken. */
-function checkIds(items: readonly MenuItem[], taken: Iterable<string | undefined> = []): void {
+function checkIds(items: readonly MenuItem[], taken: Iterable<MenuItem['id']> = []): void {
   const ids = new Set(taken);
   for (const { id } of allItems(items)) {
-    if (id === undefined) continue;
+    if (id == null) continue;
     if (ids.has(id)) throw new Error(`Duplicate id "${id}"`);
     ids.add(id);
   }
@@ -71,7 +71,7 @@ export class ItemTree {
     siblings.splice(index, 1);
   }
 
-  #ids(include: (item: MenuItem) => boolean = () => true): (string | undefined)[] {
+  #ids(include: (item: MenuItem) => boolean = () => true): MenuItem['id'][] {
     return Array.from(allItems(this.items)).filter(include).map((item) => item.id);
   }
 
@@ -79,7 +79,8 @@ export class ItemTree {
     const search = (siblings: MenuItem[]): Found | null => {
       for (const [index, item] of siblings.entries()) {
         if (item === target || (typeof target === 'string' && item.id === target)) return { item, siblings, index };
-        const below = Array.isArray(item.items) ? search(item.items) : null;
+        // The type is readonly for users of the menu. These arrays are copies, so they may change.
+        const below = Array.isArray(item.items) ? search(item.items as MenuItem[]) : null;
         if (below) return below;
       }
       return null;

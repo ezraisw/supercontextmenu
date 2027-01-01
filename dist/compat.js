@@ -40,7 +40,7 @@ function createSuperCm() {
 			submenu: !!option.submenu,
 			label,
 			html: settings.htmlLabels,
-			icon: option.icon || "",
+			icon: option.icon ? [option.icon].flat().join(" ") : "",
 			text: visibleText(label, settings.htmlLabels)
 		};
 	};
@@ -67,6 +67,7 @@ function createSuperCm() {
 			levels.length = level;
 		}
 	});
+	if (typeof document !== "undefined") engine.listenFromNowOn();
 	const optionsOf = (level) => {
 		const options = levels[level];
 		if (!options) throw new Error(`Menu level ${level} is not open`);
@@ -100,11 +101,11 @@ function createSuperCm() {
 		},
 		addMenuOption(level, option, position) {
 			const options = optionsOf(level);
-			options.splice(position ?? options.length, 0, option);
+			options.splice(position === void 0 ? options.length : position, 0, option);
 		},
 		addMenuOptions(level, options, position) {
 			if (position === void 0) levels[level] = optionsOf(level).concat(options);
-			else optionsOf(level).splice(position, 0, ...options);
+			else optionsOf(level).splice(position, 0, ...[options].flat());
 		},
 		deleteMenuOption(level, position) {
 			optionsOf(level).splice(position, 1);

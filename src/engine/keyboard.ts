@@ -2,13 +2,14 @@ import type { Engine } from './engine';
 import { usable } from './match';
 
 /** Handles the keys of an open menu, wherever the focus is. */
-export function listenToKeys(engine: Engine, signal: AbortSignal): void {
+export function listenToKeys(engine: Engine, options: AddEventListenerOptions): void {
   document.addEventListener(
     'keydown',
     (event) => {
-      // In Japanese or Chinese, for example, Enter also confirms the word that is being typed.
-      if (event.isComposing) return;
-      // The page can have removed the menu without closing it.
+      // In Japanese or Chinese, for example, Enter also confirms the word that is being typed. Safari sends that key
+      // after the composition has ended, and then only the old key code tells.
+      if (event.isComposing || event.keyCode === 229) return;
+      // No menu is open, or the page removed it without closing it.
       if (!engine.isOpen) return engine.close();
 
       const { active } = engine;
@@ -22,8 +23,7 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
         case 'ArrowRight':
           if (!active || !row?.submenu) break;
           event.preventDefault();
-          engine.openSubmenu(active.level, active.position);
-          engine.focusLevel(active.level + 1);
+          if (engine.openSubmenu(active.level, active.position)) engine.focusLevel(active.level + 1);
           break;
         case 'ArrowLeft': {
           if (!active || active.level === 0) break;
@@ -31,6 +31,8 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
           const parent = active.level - 1;
           const position = engine.levels[parent]!.openPosition;
           engine.closeFrom(active.level);
+          // Closing moves the focus, and the page can answer that by closing the whole menu.
+          if (!engine.isOpen) break;
           engine.highlight(parent, position, 'keyboard');
           engine.focusLevel(parent);
           break;
@@ -49,7 +51,7 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
           break;
       }
     },
-    { signal },
+    options,
   );
 }
 

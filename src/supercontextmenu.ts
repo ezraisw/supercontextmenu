@@ -6,9 +6,9 @@ import { ItemTree } from './items';
 /** One row of a menu. Any other property is your own data, and you can read it from `item` in `action`. */
 export interface MenuItem {
   /** A name for editing the item later. It must be unique in the menu, including its submenus. */
-  id?: string;
+  id?: string | null;
   /** Plain text, unless `html` is `true`. */
-  label?: string;
+  label?: string | null;
   /** Treats the label as HTML. Never use this with text from other people. */
   html?: boolean;
   /** CSS classes of an icon, such as `fa fa-plus`. */
@@ -16,16 +16,17 @@ export interface MenuItem {
   /** Runs when the item is clicked, or chosen with Enter. */
   action?: (item: MenuItem, menu: ContextMenu) => void;
   /** The items of a submenu. */
-  items?: MenuItem[];
+  items?: readonly MenuItem[];
   /** Shows the item faded. It can't be used. */
   disabled?: boolean;
   /** Draws a line and ignores the other properties. */
   separator?: boolean;
-  [data: string]: unknown;
+  // With `unknown`, TypeScript would reject items that have an interface of your own.
+  [data: string]: any;
 }
 
 export interface MenuOptions {
-  items?: MenuItem[];
+  items?: readonly MenuItem[];
   /** Shows a search box above the items. */
   search?: boolean | { placeholder?: string };
   /** Closes the menu when an item with an action is clicked. The default is `true`. */
@@ -39,7 +40,8 @@ export type MenuTarget = string | MenuItem;
 export type MenuPlace = { before: MenuTarget } | { into: MenuTarget };
 
 const classes: Classes = {
-  menu: 'scm-menu',
+  // Only this menu takes its sizes from CSS variables. superCm has settings for them.
+  menu: 'scm-menu scm-sized',
   search: 'scm-search',
   list: 'scm-list',
   item: 'scm-item',
@@ -58,7 +60,7 @@ function toRow(item: MenuItem): Row {
   const html = !!item.html;
   return {
     key: item.id ?? item,
-    certain: item.id !== undefined,
+    certain: item.id != null,
     source: item,
     separator: !!item.separator,
     disabled: !!item.disabled,
@@ -81,7 +83,7 @@ export class ContextMenu {
       classes,
       ownsFocus: true,
       rows: (_level, parent) => below(parent),
-      submenuToSearch: below,
+      submenuToSearch: (row) => (row.separator ? [] : below(row)),
       action: (row) => {
         const item = row.source as MenuItem;
         return item.action ? () => item.action!(item, this) : null;

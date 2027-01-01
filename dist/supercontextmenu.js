@@ -19,7 +19,7 @@ function* allItems(items) {
 function checkIds(items, taken = []) {
 	const ids = new Set(taken);
 	for (const { id } of allItems(items)) {
-		if (id === void 0) continue;
+		if (id == null) continue;
 		if (ids.has(id)) throw new Error(`Duplicate id "${id}"`);
 		ids.add(id);
 	}
@@ -78,7 +78,7 @@ var ItemTree = class {
 };
 // src/supercontextmenu.ts
 var classes = {
-	menu: "scm-menu",
+	menu: "scm-menu scm-sized",
 	search: "scm-search",
 	list: "scm-list",
 	item: "scm-item",
@@ -96,7 +96,7 @@ function toRow(item) {
 	const html = !!item.html;
 	return {
 		key: item.id ?? item,
-		certain: item.id !== void 0,
+		certain: item.id != null,
 		source: item,
 		separator: !!item.separator,
 		disabled: !!item.disabled,
@@ -117,7 +117,7 @@ var ContextMenu = class {
 			classes,
 			ownsFocus: true,
 			rows: (_level, parent) => below(parent),
-			submenuToSearch: below,
+			submenuToSearch: (row) => row.separator ? [] : below(row),
 			action: (row) => {
 				const item = row.source;
 				return item.action ? () => item.action(item, this) : null;

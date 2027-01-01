@@ -94,6 +94,15 @@ export function listenToMouse(engine: Engine, signal: AbortSignal): Mouse {
     },
     options,
   );
+  // The wheel also tells where the mouse is, if it hasn't moved since the menu opened somewhere else.
+  document.addEventListener(
+    'wheel',
+    (event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+      hasMoved = true;
+    },
+    { ...options, passive: true },
+  );
   document.documentElement.addEventListener(
     'mouseleave',
     () => {

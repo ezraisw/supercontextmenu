@@ -34,6 +34,8 @@ export interface Start {
   native?: boolean;
   /** For the new superCm, the page also loads jQuery and listens with it. */
   jquery?: boolean;
+  /** The page has no doctype, like many old ones. Not for `ContextMenu`. */
+  noDoctype?: boolean;
 }
 
 export interface Box {
@@ -137,7 +139,7 @@ export class MenuPage {
       await this.page.addStyleTag({ content: style });
       await this.page.evaluate((body) => document.body.insertAdjacentHTML('beforeend', body), start.body ?? '');
     } else {
-      await this.page.setContent(`<!doctype html><style>${style}</style>${start.body ?? ''}`);
+      await this.page.setContent(`${start.noDoctype ? '' : '<!doctype html>'}<style>${style}</style>${start.body ?? ''}`);
       const old = this.target === 'old';
       if (old || start.jquery) await this.page.addScriptTag({ path: jqueryFile });
       await this.page.addStyleTag({

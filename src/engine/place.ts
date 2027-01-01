@@ -24,13 +24,26 @@ function outerSize(element: Element, name: 'width' | 'height'): number {
   return around.reduce((sum, value) => sum + (parseFloat(value) || 0), size);
 }
 
+/**
+ * Where `left: 0` and `top: 0` are, seen from the corner of the page. It isn't the corner itself if the body is
+ * positioned. A plain element measures it, because the menu can have a margin or an animation from the page's CSS.
+ */
+function findOrigin(): { x: number; y: number } {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'all:initial!important;position:absolute!important;left:0!important;top:0!important';
+  document.body.append(probe);
+  const { left, top } = probe.getBoundingClientRect();
+  probe.remove();
+  return { x: left + window.scrollX, y: top + window.scrollY };
+}
+
 /** Sizes a level and puts it where it belongs. The steps depend on each other, so their order matters. */
 export function place(engine: Engine, host: Host, index: number, moves: Moves): void {
   const level = engine.levels[index]!;
   const { element, list } = level;
   const { style } = element;
-  // The visible part of the page, without scrollbars.
-  const { clientWidth, clientHeight } = document.documentElement;
+  // The visible part of the page, without scrollbars. On pages without a doctype, the body knows its size.
+  const { clientWidth, clientHeight } = document.scrollingElement ?? document.documentElement;
   const view = { left: window.scrollX, top: window.scrollY, width: clientWidth, height: clientHeight };
   const scrollTop = list.scrollTop;
 
@@ -41,11 +54,10 @@ export function place(engine: Engine, host: Host, index: number, moves: Moves): 
   style.maxHeight = size.maxHeight ?? '';
   const limit = getComputedStyle(element).maxHeight;
 
-  // What `left` and `top` count from. It isn't the corner of the page if the body is positioned.
+  // At the right edge of the page, the menu could not take the width it needs.
   style.left = '0px';
   style.top = '0px';
-  const corner = element.getBoundingClientRect();
-  const origin = { x: corner.left + view.left, y: corner.top + view.top };
+  const origin = findOrigin();
   const width = outerSize(element, 'width');
   const height = outerSize(element, 'height');
 

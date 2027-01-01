@@ -52,7 +52,7 @@ To see it at work, run the [demo](#development).
 
 | Property | Meaning |
 | --- | --- |
-| `id` | A name for editing the item later. It must be unique in the menu, including its submenus |
+| `id` | A name for editing the item later. It must be a string, and unique in the menu, including its submenus |
 | `label` | The text of the item |
 | `html` | `true` treats `label` as HTML. Never use it with text from other people, because HTML can run scripts |
 | `icon` | CSS classes of an icon, such as `fa fa-plus` from Font Awesome |

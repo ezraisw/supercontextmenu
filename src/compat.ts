@@ -5,7 +5,7 @@ import type { Classes, Row } from './engine/types';
 /** One row of a menu. Any other property is your own data, and you can read it from `option` in `action`. */
 export interface SuperCmOption {
   /** Plain text, unless `settings.htmlLabels` is `true`. */
-  label?: string;
+  label?: string | null;
   /** CSS classes of an icon, such as `fa fa-plus`. */
   icon?: string;
   /** Runs when the option is clicked, or chosen with Enter. */
@@ -14,7 +14,8 @@ export interface SuperCmOption {
   disabled?: boolean;
   /** Draws a line and ignores the other properties. */
   separator?: boolean;
-  [data: string]: unknown;
+  // With `unknown`, TypeScript would reject options that have an interface of your own.
+  [data: string]: any;
 }
 
 /** Change these properties one by one. Replacing the whole object has no effect. */
@@ -97,7 +98,8 @@ export function createSuperCm(): SuperCm {
       submenu: !!option.submenu,
       label,
       html: settings.htmlLabels,
-      icon: option.icon || '',
+      // jQuery also took an array of classes.
+      icon: option.icon ? [option.icon].flat().join(' ') : '',
       text: visibleText(label, settings.htmlLabels),
     };
   };
@@ -127,6 +129,9 @@ export function createSuperCm(): SuperCm {
     },
   });
 
+  // Creating the object on a server is fine, but there is nothing to listen to.
+  if (typeof document !== 'undefined') engine.listenFromNowOn();
+
   const optionsOf = (level: number): SuperCmOption[] => {
     const options = levels[level];
     if (!options) throw new Error(`Menu level ${level} is not open`);
@@ -154,12 +159,12 @@ export function createSuperCm(): SuperCm {
     },
     addMenuOption(level, option, position) {
       const options = optionsOf(level);
-      options.splice(position ?? options.length, 0, option);
+      options.splice(position === undefined ? options.length : position, 0, option);
     },
     addMenuOptions(level, options, position) {
-      // As in the jQuery version, the caller's array changes only if there is a position.
+      // As in the jQuery version, the caller's array changes only if there is a position, and a single option works too.
       if (position === undefined) levels[level] = optionsOf(level).concat(options);
-      else optionsOf(level).splice(position, 0, ...options);
+      else optionsOf(level).splice(position, 0, ...[options].flat());
     },
     deleteMenuOption(level, position) {
       optionsOf(level).splice(position, 1);
