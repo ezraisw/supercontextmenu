@@ -89,7 +89,7 @@ var classes = {
 	open: "scm-open",
 	icon: "scm-icon",
 	text: "scm-text",
-	line: "scm-line"
+	line: "scm-line scm-tight"
 };
 function toRow(item) {
 	const label = item.label ? String(item.label) : "";

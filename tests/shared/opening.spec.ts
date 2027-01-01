@@ -1,8 +1,9 @@
 import { expect, test } from '../menu-page';
 
-test('opens at the pointer', async ({ menu }) => {
+test('opens at the pointer', async ({ menu, target }) => {
   await menu.start();
-  expect(await menu.box(0)).toMatchObject({ x: 120, y: 80, height: 166 });
+  // The separator takes 16 pixels less in ContextMenu.
+  expect(await menu.box(0)).toMatchObject({ x: 120, y: 80, height: target === 'ContextMenu' ? 150 : 166 });
 });
 
 test('opening again replaces the menu', async ({ menu }) => {

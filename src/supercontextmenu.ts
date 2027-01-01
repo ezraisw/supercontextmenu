@@ -52,7 +52,8 @@ const classes: Classes = {
   open: 'scm-open',
   icon: 'scm-icon',
   text: 'scm-text',
-  line: 'scm-line',
+  // superCm keeps the margin that the browser or the page gives the line, as the jQuery version did.
+  line: 'scm-line scm-tight',
 };
 
 function toRow(item: MenuItem): Row {

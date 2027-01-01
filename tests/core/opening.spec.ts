@@ -64,6 +64,13 @@ test('a separator ignores its other properties', async ({ menu }) => {
   await expect(menu.rows(0).locator('i, span')).toHaveCount(0);
 });
 
+for (const css of ['', 'hr{margin:20px 0}']) {
+  test(`a separator takes little space on a page with the CSS "${css}"`, async ({ menu }) => {
+    await menu.start({ css });
+    expect((await menu.rows(0).nth(2).boundingBox())!.height).toBe(10);
+  });
+}
+
 test('menus have roles and states for screen readers', async ({ menu }) => {
   await menu.start();
   await expect(menu.list(0)).toHaveRole('menu');

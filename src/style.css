@@ -155,6 +155,11 @@
   border-top: 1px solid var(--scm-border, #EEEEEE);
 }
 
+/* Only ContextMenu has this class. Without it, browsers add a margin around the line. */
+.scm-tight {
+  margin: 0;
+}
+
 @keyframes scm-fade {
   0% {
     opacity: 0;

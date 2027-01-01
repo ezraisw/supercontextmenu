@@ -2,7 +2,7 @@
 
 Context menus for web pages, with submenus, search, icons and keyboard control. It is plain JavaScript with TypeScript types and needs no other library.
 
-![A context menu with icons and a submenu](https://imgur.com/download/qopz3kl "Example Context Menu")
+<img src="demo/menu.png" width="446" alt="A context menu with icons, a disabled item and two open submenus">
 
 Version 2 is a rewrite without jQuery. If you already use `superCm`, see [If you already use superCm](#if-you-already-use-supercm).
 
