@@ -66,6 +66,10 @@
   overflow-y: auto;
 }
 
+.scm-list:focus {
+  outline: none;
+}
+
 .scm-list::-webkit-scrollbar {
   width: 5px;
   background-color: transparent;

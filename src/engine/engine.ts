@@ -1,4 +1,5 @@
 import { createLevel, drawRows, markRows } from './draw';
+import { focusLevel, levelWithFocus, makeFocusable, nameHighlighted } from './focus';
 import { listenToKeys } from './keyboard';
 import { findRow, usable } from './match';
 import { listenToMouse, type Mouse } from './mouse';
@@ -45,9 +46,18 @@ export class Engine {
   #host: Host;
   #listeners = new AbortController();
   #mouse: Mouse | null = null;
+  /** What had the focus before the menu opened. */
+  #focusedBefore: Element | null = null;
+  /** The start of all ids. It is random, because a page can contain two copies of this code. */
+  #id = `scm-${Math.random().toString(36).slice(2, 10)}`;
 
   constructor(host: Host) {
     this.#host = host;
+  }
+
+  /** Whether the menu takes the keyboard focus while it is open. */
+  get ownsFocus(): boolean {
+    return this.#host.ownsFocus;
   }
 
   /** Whether a menu is on the page. It is not if the page removed it. */
@@ -59,35 +69,49 @@ export class Engine {
     current?.close();
     current = this;
     this.start = { x, y };
+    this.#focusedBefore = document.activeElement;
     this.#listeners = new AbortController();
     const { signal } = this.#listeners;
-    document.addEventListener('mousedown', () => this.close(), { signal });
+    // The browser gives the focus to whatever was pressed.
+    document.addEventListener('mousedown', () => this.close(false), { signal });
     window.addEventListener('scroll', () => this.close(), { signal });
     window.addEventListener('resize', () => this.close(), { signal });
     listenToKeys(this, signal);
     this.#mouse = listenToMouse(this, signal);
     this.#openLevel(null);
+    this.focusLevel(0);
   }
 
-  close(): void {
+  /** Closes the menu. The focus goes back to where it was, unless the page has moved it in the meantime. */
+  close(returnFocus = true): void {
     if (!this.levels.length) return;
+    const hasFocus = this.#host.ownsFocus && levelWithFocus(this.levels) !== -1;
     this.#listeners.abort();
     this.closeFrom(0);
     current = null;
+    if (hasFocus && returnFocus && this.#focusedBefore instanceof HTMLElement) this.#focusedBefore.focus({ preventScroll: true });
   }
 
   /** Closes this level and all deeper ones. */
   closeFrom(level: number): void {
     if (this.levels.length <= level) return;
+    if (level > 0 && levelWithFocus(this.levels) >= level) this.focusLevel(level - 1);
     while (this.levels.length > level) {
       this.levels.pop()!.element.remove();
       this.#host.levelClosed?.(this.levels.length);
     }
-    if (this.active && this.active.level >= level) this.active = null;
+    if (this.active && this.active.level >= level) {
+      this.active = this.#host.ownsFocus && level > 0 ? { level: level - 1, position: -1, by: 'keyboard' } : null;
+    }
     if (level === 0) return;
     this.levels[level - 1]!.openPosition = -1;
     this.#mark();
     this.#mouse!.contentMoved();
+  }
+
+  /** Moves the keyboard focus into a level, if this menu takes the focus at all. */
+  focusLevel(level: number): void {
+    if (this.#host.ownsFocus) focusLevel(this.levels[level]!);
   }
 
   /** Opens the submenu of a row. Nothing happens if it is already open. */
@@ -106,6 +130,10 @@ export class Engine {
 
   clearHighlight(): void {
     this.active = null;
+    if (this.#host.ownsFocus) {
+      const focused = levelWithFocus(this.levels);
+      this.active = { level: focused === -1 ? this.levels.length - 1 : focused, position: -1, by: 'keyboard' };
+    }
     this.#mark();
   }
 
@@ -229,8 +257,10 @@ export class Engine {
   }
 
   #mark(): void {
-    this.levels.forEach(({ list, openPosition }, index) => {
-      markRows(list, this.active?.level === index ? this.active.position : -1, openPosition, this.#host.classes);
+    this.levels.forEach((level, index) => {
+      const highlighted = this.active?.level === index ? this.active.position : -1;
+      markRows(level.list, highlighted, level.openPosition, this.#host.classes);
+      if (this.#host.ownsFocus) nameHighlighted(level, highlighted);
     });
   }
 
@@ -241,11 +271,16 @@ export class Engine {
     this.#host.levelOpened?.(index, parent);
     const elements = createLevel(classes, index === 0 ? this.#host.search() : null);
     const level: Level = { ...elements, rows: [], openPosition: -1, x: 0, y: 0, placed: false, scrollTop: 0 };
+    if (this.#host.ownsFocus) makeFocusable(level, `${this.#id}-${index}`);
     this.levels.push(level);
     this.active = { level: index, position: -1, by: 'keyboard' };
 
     // The page doesn't see presses inside the menu. Pages open and close menus when they see one.
-    level.element.addEventListener('mousedown', (event) => event.stopPropagation());
+    level.element.addEventListener('mousedown', (event) => {
+      event.stopPropagation();
+      // Pressing a row would take the focus away from the menu.
+      if (this.#host.ownsFocus && event.target !== level.input) event.preventDefault();
+    });
     level.element.addEventListener('contextmenu', (event) => {
       event.stopPropagation();
       // The menu of the browser stays available in the search box, because people paste there.

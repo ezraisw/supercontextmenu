@@ -23,6 +23,7 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
           if (!active || !row?.submenu) break;
           event.preventDefault();
           engine.openSubmenu(active.level, active.position);
+          engine.focusLevel(active.level + 1);
           break;
         case 'ArrowLeft': {
           if (!active || active.level === 0) break;
@@ -31,6 +32,7 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
           const position = engine.levels[parent]!.openPosition;
           engine.closeFrom(active.level);
           engine.highlight(parent, position, 'keyboard');
+          engine.focusLevel(parent);
           break;
         }
         case 'Enter':
@@ -40,6 +42,10 @@ export function listenToKeys(engine: Engine, signal: AbortSignal): void {
           break;
         case 'Escape':
           engine.close();
+          break;
+        case 'Tab':
+          // The focus goes back first, and then the browser moves it on from there.
+          if (engine.ownsFocus) engine.close();
           break;
       }
     },
@@ -58,6 +64,7 @@ function moveHighlight(engine: Engine, step: 1 | -1): void {
     if (!usable(rows[position])) continue;
     engine.highlight(level, position, 'keyboard');
     engine.scrollToRow(level, position);
+    engine.focusLevel(level);
     return;
   }
 }
