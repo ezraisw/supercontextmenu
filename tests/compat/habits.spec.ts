@@ -19,6 +19,18 @@ test('the menu is closed when handlers of the page on document run', async ({ me
   expect((await menu.log()).map((entry) => entry.label)).toEqual(['mousedown false', 'keydown false', 'mousedown false', 'mousedown false']);
 });
 
+test('a resize that only jQuery triggers leaves the menu where it is, and a real event closes it', async ({ menu }) => {
+  await menu.start({ jquery: true });
+  await menu.page.evaluate(() => window.jQuery(window).trigger('resize'));
+  await menu.page.waitForTimeout(100);
+  expect(await menu.isOpen()).toBe(menu.both(false, true));
+  if (await menu.isOpen()) expect(await menu.box(0)).toMatchObject({ x: 120, y: 80 });
+
+  await menu.openAt(120, 80);
+  await menu.page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  expect(await menu.isOpen()).toBe(false);
+});
+
 test('the margin of a menu moves it', async ({ menu }) => {
   await menu.start({ at: null });
   await addStyle(menu, '.context-menu{margin:10px 0 0 10px}');

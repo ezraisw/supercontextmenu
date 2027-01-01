@@ -38,6 +38,13 @@ test('bug 2, Enter in the search box throws', async ({ menu }) => {
   );
 });
 
+test('bug 2, Down after typing goes to the first result, because it is not highlighted yet', async ({ menu }) => {
+  await menu.start({ settings: searchBar, options: [{ label: 'Apple 1' }, { label: 'Apple 2' }] });
+  await menu.page.keyboard.type('apple');
+  await menu.page.keyboard.press('ArrowDown');
+  expect(await active(menu)).toBe(menu.both('Apple 1', 'Apple 2'));
+});
+
 test('bug 3, leaving a row after typing throws', async ({ menu }) => {
   await menu.start({ settings: searchBar, options: [{ label: 'Add' }, { label: 'Last' }] });
   // Beside the text. On the text, WebKit doesn't show the bug.
