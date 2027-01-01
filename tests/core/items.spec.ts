@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ItemTree } from '../../src/items';
-import type { MenuItem } from '../../src/supercontextmenu';
+import { ItemTree, type StoredItem } from '../../src/items';
 
 const tree = () =>
   new ItemTree([
@@ -10,7 +9,7 @@ const tree = () =>
   ]);
 
 /** The ids of a tree, with submenus in brackets. */
-const ids = (items: readonly MenuItem[]): string =>
+const ids = (items: readonly StoredItem[]): string =>
   items.map((item) => (item.id ?? '?') + (item.items ? `(${ids(item.items)})` : '')).join(' ');
 
 test('add puts items at the end', () => {
@@ -70,6 +69,13 @@ test('update removes a property that is undefined', () => {
   expect(Object.keys(items.items[1]!)).toEqual(['id']);
 });
 
+test('update replaces data as a whole, and keeps the object it gets', () => {
+  const items = new ItemTree([{ id: 'a', data: { userId: 1, role: 'admin' } }]);
+  const data = { userId: 2 };
+  items.update('a', { data });
+  expect(items.items[0]!.data).toBe(data);
+});
+
 test('update replaces a submenu with a copy', () => {
   const items = tree();
   const mine = [{ id: 'b2' }, { id: 'new' }];
@@ -79,7 +85,7 @@ test('update replaces a submenu with a copy', () => {
 });
 
 test('items without an id can have null there, as in data from a database', () => {
-  const items = new ItemTree([{ id: null, label: 'A' }, { id: null, label: 'B' }] as unknown as MenuItem[]);
+  const items = new ItemTree([{ id: null, label: 'A' }, { id: null, label: 'B' }]);
   expect(items.items).toHaveLength(2);
 });
 

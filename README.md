@@ -59,17 +59,39 @@ To see it at work, run the [demo](#development).
 | `action(item, menu)` | Runs when the item is clicked, or chosen with Enter |
 | `items` | The items of a submenu |
 | `disabled` | `true` shows the item faded. It can't be used |
-| `separator` | `true` draws a line and ignores the other properties |
+| `data` | Anything you want to keep with the item. The menu doesn't use it |
+| `separator` | `true` draws a line and ignores the other properties, except for `id` |
 
-Any other property is your own data. You can read it from `item` in `action`.
+`action` can read `data` from the item that was chosen.
 
 ```js
 const menu = new ContextMenu({
   items: [
-    { label: 'Open profile', userId: 'U1234', action: (item) => alert(item.userId) },
+    { label: 'Open profile', data: { userId: 'U1234' }, action: (item) => alert(item.data.userId) },
   ],
 });
 ```
+
+TypeScript finds out the type of `data` from your items, including those in submenus. You can also name it. Not every item has to have `data`, so read it with `?.`.
+
+```ts
+interface User { id: number; name: string }
+
+function openFor(user: User, event: MouseEvent) {
+  const menu = new ContextMenu<User>({
+    items: [
+      { label: user.name, items: [
+        { label: 'Open profile', data: user, action: (item) => alert(item.data?.id) },
+      ] },
+      { separator: true },
+      { label: 'Help' },
+    ],
+  });
+  menu.open(event);
+}
+```
+
+Elsewhere in your code, `MenuItem<User>` is the type of an item. It is either a `MenuOption<User>` or a `MenuSeparator`. `ContextMenuOptions<User>` is the type of what you pass to `new ContextMenu`.
 
 ### Methods
 
@@ -80,7 +102,7 @@ const menu = new ContextMenu({
 | `isOpen` | `true` while the menu is open |
 | `items` | The current items, for reading only |
 | `setItems(items)` | Replaces all items |
-| `update(target, changes)` | Changes some properties of one item |
+| `update(target, changes)` | Changes some properties of one item. `data` and `items` are replaced as a whole |
 | `add(items, place)` | Adds one item or an array of them. `place` is `{ before: target }` or `{ into: target }`. Without it, they go to the end |
 | `remove(target)` | Removes one item |
 | `destroy()` | Closes the menu and removes everything it added to the page |

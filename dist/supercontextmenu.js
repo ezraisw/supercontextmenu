@@ -1,6 +1,6 @@
 import { n as visibleText, t as Engine } from "./engine.js";
 // src/items.ts
-/** Copies items and their submenus. Other data of the user is shared with the copy. */
+/** Copies items and their submenus. The `data` of an item is shared with the copy. */
 function copyItems(items) {
 	return items.map((item) => Array.isArray(item.items) ? {
 		...item,
@@ -107,6 +107,7 @@ function toRow(item) {
 		text: item.separator ? "" : visibleText(label, html)
 	};
 }
+/** A context menu. TypeScript finds out the type of `data` from the items. */
 var ContextMenu = class {
 	#tree;
 	#engine;

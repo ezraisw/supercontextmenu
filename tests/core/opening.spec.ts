@@ -1,3 +1,4 @@
+import type { MenuOption } from '../../src/supercontextmenu';
 import { expect, nested, rows, test } from '../menu-page';
 
 test('a menu without options is empty', async ({ menu }) => {
@@ -28,11 +29,12 @@ test('the items of the caller stay as they are', async ({ menu }) => {
     const before = JSON.stringify(items);
     const menu = new window.ContextMenu({ items });
     menu.open({ pageX: 50, pageY: 60 });
+    const copy = menu.items[0] as MenuOption;
     return {
       unchanged: JSON.stringify(items) === before,
-      copiesItem: menu.items[0] !== items[0],
-      copiesSubmenu: menu.items[0]!.items !== items[0]!.items && menu.items[0]!.items![0] !== items[0]!.items[0],
-      sharesData: menu.items[0]!.data === data,
+      copiesItem: copy !== items[0],
+      copiesSubmenu: copy.items !== items[0]!.items && copy.items![0] !== items[0]!.items[0],
+      sharesData: copy.data === data,
     };
   });
   expect(result).toEqual({ unchanged: true, copiesItem: true, copiesSubmenu: true, sharesData: true });

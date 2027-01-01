@@ -66,11 +66,11 @@
           id: 'favorite',
           label: 'Add to favorites',
           icon: 'icon icon-star',
-          favorite: false,
+          data: { favorite: false },
           action: (item, menu) => {
             log(item.label);
-            const favorite = !item.favorite;
-            menu.update(item, { favorite, label: favorite ? 'Remove from favorites' : 'Add to favorites' });
+            const favorite = !item.data.favorite;
+            menu.update(item, { data: { favorite }, label: favorite ? 'Remove from favorites' : 'Add to favorites' });
           },
         },
       ],

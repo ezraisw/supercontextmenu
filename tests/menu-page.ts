@@ -104,7 +104,7 @@ declare global {
     superCm: any;
     ContextMenu: typeof ContextMenu;
     /** The last `ContextMenu` that the page opened. */
-    menu: ContextMenu;
+    menu: ContextMenu<any>;
     jQuery: any;
     options: any[];
     log: { label: string; levels: number }[];
