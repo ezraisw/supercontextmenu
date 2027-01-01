@@ -4,6 +4,24 @@
   "description": "Context menus with submenus, search and keyboard control, without dependencies",
   "license": "MIT",
   "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/supercontextmenu.d.ts",
+      "default": "./dist/supercontextmenu.js"
+    },
+    "./compat": {
+      "types": "./dist/compat.d.ts",
+      "default": "./dist/compat.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "sideEffects": [
+    "./dist/context-menu.min.js",
+    "./dist/*.css"
+  ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",

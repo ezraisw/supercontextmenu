@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Both modules from dist</title>
+<link rel="stylesheet" href="/dist/style.css">
+<script type="module">
+  import { ContextMenu } from '/dist/supercontextmenu.js';
+  import { createSuperCm } from '/dist/compat.js';
+  window.ContextMenu = ContextMenu;
+  window.superCm = createSuperCm();
+</script>
