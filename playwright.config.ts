@@ -13,6 +13,7 @@ export default defineConfig<{ target: Target }>({
     const browserName = name as 'chromium' | 'firefox' | 'webkit';
     return [
       { name: `old-${name}`, testMatch: /tests\/(shared|compat)\/.*\.spec\.ts/, use: { browserName, target: 'old' as const } },
+      { name: `core-${name}`, testMatch: /tests\/(shared|core)\/.*\.spec\.ts/, use: { browserName, target: 'ContextMenu' as const } },
     ];
   }),
 });
