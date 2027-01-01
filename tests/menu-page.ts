@@ -7,6 +7,8 @@ import type { ContextMenu } from '../src/supercontextmenu';
 export type Target = 'old' | 'superCm' | 'ContextMenu';
 
 export interface Option {
+  /** For `ContextMenu` only. */
+  id?: string;
   label?: unknown;
   html?: boolean;
   icon?: string;

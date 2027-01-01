@@ -137,6 +137,48 @@ export class Engine {
     action();
   }
 
+  /**
+   * Shows the current rows of one level, or of all of them. `x` and `y` say in which directions the levels may
+   * move. Submenus and the highlight stay with their rows.
+   */
+  redraw({ level, x = true, y = true }: { level?: number; x?: boolean; y?: boolean } = {}): void {
+    if (!this.levels.length) return;
+    const last = level ?? Infinity;
+    for (let index = level ?? 0; index < this.levels.length; index++) {
+      // Deeper levels still have to follow their rows.
+      if (index <= last) this.#redrawLevel(index);
+      place(this, this.#host, index, { x, y });
+    }
+
+    // The next click hits the row under the mouse, so that is the row to highlight.
+    if (this.active?.by === 'mouse' && this.active.position !== -1) {
+      const under = this.#mouse!.rowUnderMouse();
+      if (under && usable(this.levels[under.level]!.rows[under.position])) this.highlight(under.level, under.position, 'mouse');
+      else this.clearHighlight();
+    }
+    this.#mark();
+    this.#mouse!.contentMoved();
+  }
+
+  #redrawLevel(index: number): void {
+    const level = this.levels[index]!;
+    const above = this.levels[index - 1];
+    const find = this.#draw(index, above ? above.rows[above.openPosition]! : null, false);
+
+    if (level.openPosition !== -1) {
+      const position = find(level.openPosition);
+      const row = level.rows[position];
+      if (usable(row) && row.submenu) level.openPosition = position;
+      else this.closeFrom(index + 1);
+    }
+    const { active } = this;
+    if (active?.level === index && active.position !== -1 && active.by === 'keyboard') {
+      const position = find(active.position);
+      if (usable(level.rows[position])) this.highlight(index, position, 'keyboard');
+      else this.clearHighlight();
+    }
+  }
+
   /** Where the row is that contains this element of the page, or `null` if none does. */
   locate(target: EventTarget | null): RowPlace | null {
     for (let element = target instanceof Element ? target : null; element; element = element.parentElement) {

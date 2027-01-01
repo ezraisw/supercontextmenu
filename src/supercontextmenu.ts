@@ -112,6 +112,29 @@ export class ContextMenu {
     return this.#tree.items;
   }
 
+  /** Replaces all items. Submenus stay open if their item is still there. */
+  setItems(items: readonly MenuItem[]): void {
+    this.#tree = new ItemTree(items);
+    this.#engine.redraw();
+  }
+
+  /** Changes some properties of an item. A property that is set to `undefined` is removed. */
+  update(target: MenuTarget, changes: Partial<MenuItem>): void {
+    this.#tree.update(target, changes);
+    this.#engine.redraw();
+  }
+
+  /** Adds one or more items. Without a place, they go to the end. */
+  add(items: MenuItem | readonly MenuItem[], place?: MenuPlace): void {
+    this.#tree.add(items, place);
+    this.#engine.redraw();
+  }
+
+  remove(target: MenuTarget): void {
+    this.#tree.remove(target);
+    this.#engine.redraw();
+  }
+
   /** Closes the menu and removes everything it added to the page. */
   destroy(): void {
     this.close();
