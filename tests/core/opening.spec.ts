@@ -123,6 +123,17 @@ test('without a maximum height, a menu still stays in the window', async ({ menu
   expect(await menu.box(0)).toMatchObject({ y: 0, height: 600 });
 });
 
+test('after the page dropped an open menu, its keys belong to the page again', async ({ menu }) => {
+  await menu.start();
+  const prevented = await menu.page.evaluate(() => {
+    document.body.innerHTML = '';
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(false);
+});
+
 test('destroy leaves nothing on the page', async ({ menu }) => {
   await menu.start({ options: nested() });
   await menu.page.evaluate(() => window.menu.destroy());

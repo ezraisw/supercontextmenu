@@ -83,7 +83,8 @@ export function place(engine: Engine, host: Host, index: number, moves: Moves): 
   const room = `${view.height - (level.y - view.top)}px`;
   style.maxHeight = limit === 'none' ? room : `min(${limit}, ${room})`;
 
-  // Measuring without the limit can have moved the list to its top.
+  // Measuring without the limit can have moved the list to its top. If it can't go back there, because it became
+  // shorter, the engine has to know the new position. If it can, a scroll by the user may still be unnoticed.
   list.scrollTop = scrollTop;
-  level.scrollTop = list.scrollTop;
+  if (list.scrollTop !== scrollTop) level.scrollTop = list.scrollTop;
 }

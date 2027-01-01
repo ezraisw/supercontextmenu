@@ -108,6 +108,22 @@ export class Engine {
     this.#mark();
   }
 
+  /** Scrolls the list of a level until the row is visible. Scrolling closes the submenu, as it does by mouse. */
+  scrollToRow(index: number, position: number): void {
+    const level = this.levels[index]!;
+    const row = level.list.children[position]!.getBoundingClientRect();
+    const list = level.list.getBoundingClientRect();
+    const before = level.list.scrollTop;
+    if (row.top < list.top) level.list.scrollTop += row.top - list.top;
+    else if (row.bottom > list.bottom) level.list.scrollTop += row.bottom - list.bottom;
+
+    if (level.list.scrollTop === before) return;
+    // Browsers round the value, so it is read back. That is how the late scroll event is recognized.
+    level.scrollTop = level.list.scrollTop;
+    this.closeFrom(index + 1);
+    this.#mouse!.contentMoved();
+  }
+
   /** Does what a click on a row does. */
   run(level: number, position: number): void {
     const row = this.levels[level]!.rows[position];
