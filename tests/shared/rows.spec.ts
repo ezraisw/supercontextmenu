@@ -59,6 +59,16 @@ test('scrolling a list closes its submenu', async ({ menu }) => {
   await expect.poll(async () => (await menu.state()).levels.length).toBe(1);
 });
 
+test('scrolling a list closes its submenu while the mouse is in the submenu', async ({ menu }) => {
+  const options = rows(60);
+  options[3]!.submenu = [{ label: 'inside' }];
+  await menu.start({ options, at: [100, 20] });
+  await menu.row('Row 3').hover();
+  await menu.row('inside').hover();
+  await menu.list(0).evaluate((list) => (list.scrollTop = 200));
+  await expect.poll(async () => (await menu.state()).levels.length).toBe(1);
+});
+
 test('scrolling a list highlights the row that comes under the mouse', async ({ menu }) => {
   await menu.start({ options: rows(60), at: [100, 20] });
   await menu.row('Row 3').hover();
