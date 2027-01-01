@@ -1,0 +1,157 @@
+/*
+ * Super Context Menu
+ *
+ * To change the look, set the variables below anywhere in your own CSS, for example on :root.
+ *
+ *   --scm-text                   #616161
+ *   --scm-highlight              #4393E6
+ *   --scm-background             #FFFFFF
+ *   --scm-highlight-background   rgba(67, 147, 230, .1)
+ *   --scm-border                 #EEEEEE
+ *   --scm-font-size              11pt
+ *   --scm-min-width              auto
+ *   --scm-max-height             none
+ *   --scm-z-index                50
+ */
+
+.scm-menu {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  z-index: var(--scm-z-index, 50);
+  min-width: var(--scm-min-width, auto);
+  max-height: var(--scm-max-height, none);
+  background-color: var(--scm-background, #FFFFFF);
+  box-sizing: border-box;
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--scm-border, #EEEEEE);
+  border-radius: 2px;
+  white-space: nowrap;
+  vertical-align: top;
+  overflow: hidden;
+  user-select: none;
+  animation: 0.1s scm-fade;
+}
+
+.scm-search {
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--scm-border, #EEEEEE);
+}
+
+.scm-search > input {
+  display: block;
+  min-width: 250px;
+  width: 100%;
+  height: 30px;
+  padding: 10px 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--scm-border, #EEEEEE);
+  border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  font-size: 10.5pt;
+  color: var(--scm-text, #616161);
+  transition: 0.1s border-color;
+}
+
+.scm-search > input:focus {
+  border-color: #64B5F6;
+}
+
+.scm-search > input::placeholder {
+  color: #9E9E9E;
+}
+
+.scm-list {
+  padding: 6px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.scm-list::-webkit-scrollbar {
+  width: 5px;
+  background-color: transparent;
+}
+
+.scm-list::-webkit-scrollbar-thumb {
+  width: 5px;
+  background-color: rgba(0, 144, 209, 0.5);
+  border-radius: 5px;
+}
+
+.scm-list::-webkit-scrollbar-thumb:hover,
+.scm-list::-webkit-scrollbar-thumb:active {
+  background-color: rgba(0, 144, 209, 1);
+}
+
+/* Each row has exactly one of the classes scm-item, scm-parent, scm-disabled and scm-separator. */
+.scm-item,
+.scm-parent,
+.scm-disabled {
+  position: relative;
+  padding: 6px 30px 6px 14px;
+  font-size: var(--scm-font-size, 11pt);
+  font-weight: 300;
+  color: var(--scm-text, #616161);
+}
+
+.scm-item,
+.scm-parent {
+  cursor: pointer;
+}
+
+.scm-item.scm-active,
+.scm-item.scm-open,
+.scm-parent.scm-active,
+.scm-parent.scm-open {
+  color: var(--scm-highlight, #4393E6);
+  background-color: var(--scm-highlight-background, rgba(67, 147, 230, .1));
+}
+
+.scm-parent:after {
+  content: "\25B6";
+  font-size: 8pt;
+  display: block;
+  position: absolute;
+  top: 50%;
+  transform: translate(0, -50%) scaleX(0.8);
+  right: 8px;
+}
+
+.scm-separator {
+  padding: 4px 0;
+}
+
+.scm-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.scm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 5px;
+  user-select: none;
+}
+
+.scm-text {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+}
+
+.scm-line {
+  height: 1px;
+  border: none;
+  border-top: 1px solid var(--scm-border, #EEEEEE);
+}
+
+@keyframes scm-fade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}

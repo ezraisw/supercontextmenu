@@ -1,6 +1,7 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import type { ContextMenu } from '../src/supercontextmenu';
 
 /** What a test runs against. */
 export type Target = 'old' | 'superCm' | 'ContextMenu';
@@ -85,10 +86,21 @@ const oldNames: Names = {
   open: 'active-submenu',
 };
 
+const newNames: Names = {
+  menu: 'scm-menu',
+  search: 'scm-search',
+  list: 'scm-list',
+  active: 'scm-active',
+  open: 'scm-open',
+};
+
 // The page's side of the tests. Everything a test page defines is in these globals.
 declare global {
   interface Window {
     superCm: any;
+    ContextMenu: typeof ContextMenu;
+    /** The last `ContextMenu` that the page opened. */
+    menu: ContextMenu;
     jQuery: any;
     options: any[];
     log: { label: string; levels: number }[];
@@ -100,13 +112,14 @@ declare global {
 export class MenuPage {
   /** How many errors the page threw so far. */
   errors = 0;
-  private readonly names = oldNames;
+  private readonly names: Names;
 
   constructor(
     readonly page: Page,
     private readonly target: Target,
     private readonly browserName: string,
   ) {
+    this.names = target === 'ContextMenu' ? newNames : oldNames;
     page.on('pageerror', () => this.errors++);
   }
 
@@ -117,13 +130,19 @@ export class MenuPage {
   async start(start: Start = {}): Promise<void> {
     const { options = nested(), settings = {}, at = [120, 80], native = false } = start;
     const style = `body{margin:0;font:16px/${start.lineHeight ?? '20px'} sans-serif}${start.css ?? ''}`;
-    await this.page.setContent(`<!doctype html><style>${style}</style>${start.body ?? ''}`);
-    await this.page.addScriptTag({ path: jqueryFile });
-    await this.page.addStyleTag({ path: file('./legacy/context-menu.min.css') });
-    await this.page.addScriptTag({ path: file('./legacy/context-menu.js') });
+    if (this.target === 'ContextMenu') {
+      await this.page.goto('/tests/pages/core.html');
+      await this.page.addStyleTag({ content: style });
+      await this.page.evaluate((body) => document.body.insertAdjacentHTML('beforeend', body), start.body ?? '');
+    } else {
+      await this.page.setContent(`<!doctype html><style>${style}</style>${start.body ?? ''}`);
+      await this.page.addScriptTag({ path: jqueryFile });
+      await this.page.addStyleTag({ path: file('./legacy/context-menu.min.css') });
+      await this.page.addScriptTag({ path: file('./legacy/context-menu.js') });
+    }
 
     await this.page.evaluate(
-      ({ options, settings, native, menuClass }) => {
+      ({ options, settings, native, menuClass, target }) => {
         const levels = () => document.querySelectorAll(`.${menuClass}`).length;
         const wire = (option: any) => {
           const { action } = option;
@@ -139,18 +158,34 @@ export class MenuPage {
         window.options = options;
         window.log = [];
         window.opened = 0;
-        window.openMenu = (options, event) => window.superCm.createMenu(options, event);
-        Object.assign(window.superCm.settings, settings);
+        if (target === 'ContextMenu') {
+          const { searchBar, searchBarPlaceholder, autoClose, minWidth, maxHeight } = settings as any;
+          const root = document.documentElement.style;
+          if (minWidth) root.setProperty('--scm-min-width', `${minWidth}px`);
+          if (maxHeight) root.setProperty('--scm-max-height', `${maxHeight}px`);
+          const toItem = ({ submenu, ...rest }: any): any => (submenu ? { ...rest, items: submenu.map(toItem) } : rest);
+          window.openMenu = (options, event) => {
+            window.menu = new window.ContextMenu({
+              items: options.map(toItem),
+              search: searchBar && searchBarPlaceholder ? { placeholder: searchBarPlaceholder } : !!searchBar,
+              autoClose: !!autoClose,
+            });
+            window.menu.open(event);
+          };
+        } else {
+          window.openMenu = (options, event) => window.superCm.createMenu(options, event);
+          Object.assign(window.superCm.settings, settings);
+        }
 
         const listener = (event: any) => {
           event.preventDefault();
           window.opened++;
           window.openMenu(window.options, event);
         };
-        if (native) document.addEventListener('contextmenu', listener);
+        if (native || !window.jQuery) document.addEventListener('contextmenu', listener);
         else window.jQuery(document).on('contextmenu', listener);
       },
-      { options: options as any[], settings, native, menuClass: this.names.menu },
+      { options: options as any[], settings, native, menuClass: this.names.menu, target: this.target },
     );
     if (at) await this.openAt(...at);
   }
@@ -159,8 +194,13 @@ export class MenuPage {
     await this.page.mouse.click(x, y, { button: 'right' });
   }
 
+  /** The first row with exactly this text. */
   row(label: string): Locator {
-    return this.page.locator(`.${this.names.list} > *`).filter({ has: this.page.getByText(label, { exact: true }) }).first();
+    const row = this.page.locator(`.${this.names.list} > *`).filter({ has: this.page.getByText(label, { exact: true }) }).first();
+    // Before a click, Playwright waits until an element is enabled. Tests click disabled rows on purpose.
+    const click = row.click.bind(row);
+    row.click = async (options) => click({ force: (await row.getAttribute('aria-disabled')) === 'true', ...options });
+    return row;
   }
 
   list(level: number): Locator {
@@ -205,7 +245,7 @@ export class MenuPage {
   }
 
   isOpen(): Promise<boolean> {
-    return this.page.evaluate(() => window.superCm.isOpen());
+    return this.page.evaluate(() => (window.superCm ? window.superCm.isOpen() : !!window.menu?.isOpen));
   }
 
   /** The exact result for the old code, or the one for the new code. WebKit can have its own old result. */

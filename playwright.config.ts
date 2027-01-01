@@ -8,7 +8,8 @@ export default defineConfig<{ target: Target }>({
   testDir: 'tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  use: { viewport: { width: 900, height: 600 } },
+  globalSetup: './tests/server.ts',
+  use: { viewport: { width: 900, height: 600 }, baseURL: process.env.TEST_URL },
   projects: browsers.flatMap((name) => {
     const browserName = name as 'chromium' | 'firefox' | 'webkit';
     return [
