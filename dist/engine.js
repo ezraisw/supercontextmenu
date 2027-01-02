@@ -1,3 +1,36 @@
+// src/engine/change.ts
+/** Functions of the page that wait, in the order in which they have to run. */
+var waiting = [];
+/** How many changes are going on, one inside the other. */
+var changes = 0;
+/**
+* Changes a menu. Functions of the page that belong to the change run as soon as it is complete, and not in between.
+* So they never see half a menu, and they can do anything with menus, such as changing, closing or opening them.
+*/
+function change(work) {
+	changes++;
+	try {
+		return work();
+	} finally {
+		changes--;
+		while (changes === 0 && waiting.length) waiting.shift()();
+	}
+}
+/** Runs something when the current change is complete. */
+function afterChange(callback) {
+	waiting.push(callback);
+}
+/** Runs a function of the page. An error is reported like one that nobody caught, and everything else goes on. */
+function attempt(callback) {
+	try {
+		return callback();
+	} catch (error) {
+		queueMicrotask(() => {
+			throw error;
+		});
+		return;
+	}
+}
 // src/engine/draw.ts
 /** The one row of a level that has nothing to show. */
 var EMPTY = {
@@ -39,18 +72,19 @@ function createLevel(classes, search) {
 		list
 	};
 }
-/** Shows the rows in the list and returns what it drew, which is never nothing. Row elements are used again. */
-function drawRows(list, rows, classes) {
-	const shown = rows.length ? rows : [EMPTY];
-	shown.forEach((row, position) => {
-		drawRow(list.children[position] ?? list.appendChild(document.createElement("div")), row, classes);
+/** What a level shows for these rows, which is never nothing. */
+var rowsToShow = (rows) => rows.length ? rows : [EMPTY];
+/** Shows the rows in the list. Row elements are used again. `icons` are the custom icons of the rows. */
+function drawRows(list, rows, icons, classes) {
+	rows.forEach((row, position) => {
+		drawRow(list.children[position] ?? list.appendChild(document.createElement("div")), row, icons[position]?.element, classes);
 	});
-	while (list.children.length > shown.length) list.lastElementChild.remove();
-	return shown;
+	while (list.children.length > rows.length) list.lastElementChild.remove();
 }
-function drawRow(element, row, classes) {
+function drawRow(element, row, customIcon, classes) {
 	const opens = row.submenu && !row.disabled && !row.separator;
-	element.replaceChildren();
+	if (customIcon && element.firstChild === customIcon) while (customIcon.nextSibling) customIcon.nextSibling.remove();
+	else element.replaceChildren(...customIcon ? [customIcon] : []);
 	element.className = row.separator ? classes.separator : row.disabled ? classes.disabled : opens ? classes.parent : classes.item;
 	element.setAttribute("role", row.separator ? "separator" : "menuitem");
 	setAttribute(element, "aria-disabled", row.disabled && !row.separator ? "true" : null);
@@ -109,6 +143,50 @@ function nameHighlighted(level, position) {
 		focusElement(level).setAttribute("aria-activedescendant", row.id);
 	} else focusElement(level).removeAttribute("aria-activedescendant");
 }
+// src/engine/icons.ts
+/** Finds the element for an icon. The host draws it as soon as the menu is complete, unless it is there already. */
+function prepareIcon(before, icon, host) {
+	if (before && before.icon === icon) return before;
+	const custom = before?.cleanup ? before : createIcon(host);
+	if (custom !== before) dropIcon(before);
+	custom.icon = icon;
+	afterChange(() => drawIcon(custom, host));
+	return custom;
+}
+/** To be called when the row of an icon is gone. */
+function dropIcon(custom) {
+	if (!custom) return;
+	custom.gone = true;
+	afterChange(() => cleanUp(custom));
+}
+function createIcon({ classes }) {
+	const element = document.createElement("i");
+	element.className = `${classes.icon} scm-custom`;
+	element.setAttribute("aria-hidden", "true");
+	return {
+		element,
+		icon: void 0,
+		drawn: null,
+		cleanup: null,
+		gone: false
+	};
+}
+function drawIcon(custom, host) {
+	const { icon } = custom;
+	if (custom.drawn && custom.drawn.icon === icon) return;
+	custom.drawn = { icon };
+	cleanUp(custom);
+	if (custom.gone) return;
+	const cleanup = attempt(() => host.drawIcon(custom.element, icon));
+	if (typeof cleanup !== "function") return;
+	custom.cleanup = cleanup;
+	if (custom.gone) cleanUp(custom);
+}
+function cleanUp(custom) {
+	const { cleanup } = custom;
+	custom.cleanup = null;
+	if (cleanup) attempt(cleanup);
+}
 // src/engine/match.ts
 /** Whether a row can be highlighted and clicked. */
 function usable(row) {
@@ -129,8 +207,8 @@ function findRow(row, position, before, now) {
 }
 // src/engine/keyboard.ts
 /** Handles the keys of an open menu, wherever the focus is. */
-function listenToKeys(engine, options) {
-	document.addEventListener("keydown", (event) => {
+function listenToKeys(engine, target, options) {
+	target.addEventListener("keydown", (event) => {
 		if (event.isComposing || event.keyCode === 229) return;
 		if (!engine.isOpen) return engine.close();
 		const { active } = engine;
@@ -139,34 +217,38 @@ function listenToKeys(engine, options) {
 			case "ArrowUp":
 			case "ArrowDown":
 				event.preventDefault();
-				moveHighlight(engine, event.key === "ArrowDown" ? 1 : -1);
+				change(() => moveHighlight(engine, event.key === "ArrowDown" ? 1 : -1));
 				break;
 			case "ArrowRight":
 				if (!active || !row?.submenu) break;
 				event.preventDefault();
-				if (engine.openSubmenu(active.level, active.position)) engine.focusLevel(active.level + 1);
+				change(() => engine.openSubmenu(active.level, active.position) && engine.focusLevel(active.level + 1));
 				break;
-			case "ArrowLeft": {
+			case "ArrowLeft":
 				if (!active || active.level === 0) break;
 				event.preventDefault();
-				const parent = active.level - 1;
-				const position = engine.levels[parent].openPosition;
-				engine.closeFrom(active.level);
-				if (!engine.isOpen) break;
-				engine.highlight(parent, position, "keyboard");
-				engine.focusLevel(parent);
+				change(() => goBack(engine, active.level));
 				break;
-			}
 			case "Enter":
 				event.preventDefault();
 				if (active && row) engine.levels[active.level].list.children[active.position].click();
 				break;
 			case "Escape":
+				if (engine.container) event.preventDefault();
 				engine.close();
 				break;
 			case "Tab": if (engine.ownsFocus) engine.close();
 		}
 	}, options);
+}
+/** Closes a submenu and highlights the row it belongs to. */
+function goBack(engine, level) {
+	const parent = level - 1;
+	const position = engine.levels[parent].openPosition;
+	engine.closeFrom(level);
+	if (!engine.isOpen) return;
+	engine.highlight(parent, position, "keyboard");
+	engine.focusLevel(parent);
 }
 /** Highlights the next usable row, and starts over at the other end. Nothing happens if there is none. */
 function moveHighlight(engine, step) {
@@ -335,7 +417,10 @@ function place(engine, host, index, moves) {
 	const limit = getComputedStyle(element).maxHeight;
 	style.left = "0px";
 	style.top = "0px";
-	const origin = findOrigin();
+	const origin = engine.container ? {
+		x: 0,
+		y: 0
+	} : findOrigin();
 	const width = outerSize(element, "width");
 	const height = outerSize(element, "height");
 	const fitsX = (x) => x - view.left + width < view.width;
@@ -391,8 +476,15 @@ var Engine = class {
 		x: 0,
 		y: 0
 	};
+	/** What the menu is inside of instead of the body. It is then in the top layer of the browser, as a popover. */
+	container = null;
 	active = null;
 	#host;
+	/** The time that the menu is open now, or was last. `told` says whether the host knows that it opened. */
+	#opening = {
+		told: false,
+		over: true
+	};
 	#listeners = new AbortController();
 	/** Whether the handlers of the page on document run after those of the menu. See `listenFromNowOn`. */
 	#listensAlways = false;
@@ -412,19 +504,32 @@ var Engine = class {
 	get isOpen() {
 		return !!this.levels[0]?.element.isConnected;
 	}
-	open(x, y) {
-		current?.close();
+	open(x, y, container = null) {
+		change(() => this.#open(x, y, container));
+	}
+	#open(x, y, container) {
+		if (current) current.#end(true);
+		this.#focusedBefore = document.activeElement;
+		if (current) {
+			this.#focusedBefore = current.#focusedBefore;
+			current.#end(false);
+		}
 		current = this;
 		this.start = {
 			x,
 			y
 		};
-		this.#focusedBefore = document.activeElement;
+		this.container = container;
+		const opening = {
+			told: false,
+			over: false
+		};
+		this.#opening = opening;
 		this.#listeners = new AbortController();
 		const { signal } = this.#listeners;
 		if (!this.#listensAlways) {
 			this.#listen({ signal });
-			listenToKeys(this, {
+			listenToKeys(this, container ? window : document, {
 				signal,
 				capture: true
 			});
@@ -432,6 +537,27 @@ var Engine = class {
 		this.#mouse = listenToMouse(this, signal);
 		this.#openLevel(null);
 		this.focusLevel(0);
+		if (this.#host.ownsFocus && !opening.over) this.#watchContainer(signal);
+		afterChange(() => {
+			if (opening.over) return;
+			opening.told = true;
+			attempt(() => this.#host.opened?.());
+		});
+	}
+	/** Closes the menu if the page closes, hides or removes what it is in. */
+	#watchContainer(signal) {
+		const { element } = this.levels[0];
+		const observer = new ResizeObserver(() => {
+			if (!element.getClientRects().length) this.close();
+		});
+		observer.observe(element);
+		signal.addEventListener("abort", () => observer.disconnect());
+		const { container } = this;
+		const ended = (event) => {
+			if (event.target !== container) return;
+			if (event.type === "close" ? !container.open : event.newState === "closed") this.close();
+		};
+		for (const type of ["close", "toggle"]) container?.addEventListener(type, ended, { signal });
 	}
 	/**
 	* Listens to the page all the time, and not only while a menu is open. Handlers that the page adds later then run
@@ -440,7 +566,7 @@ var Engine = class {
 	listenFromNowOn() {
 		this.#listensAlways = true;
 		this.#listen({});
-		listenToKeys(this, {});
+		listenToKeys(this, document, {});
 	}
 	/** Closes the menu when something happens outside. */
 	#listen(options) {
@@ -450,22 +576,33 @@ var Engine = class {
 	}
 	/** Closes the menu. The focus goes back to where it was, unless the page has moved it in the meantime. */
 	close(returnFocus = true) {
-		if (!this.levels.length) return;
+		if (this.levels.length) change(() => this.#end(returnFocus));
+	}
+	#end(returnFocus) {
 		const hasFocus = this.#host.ownsFocus && levelWithFocus(this.levels) !== -1;
+		const opening = this.#opening;
+		opening.over = true;
 		this.#listeners.abort();
 		this.closeFrom(0);
 		current = null;
+		afterChange(() => {
+			if (opening.told) attempt(() => this.#host.closed?.());
+		});
 		if (hasFocus && returnFocus) this.#focusedBefore?.focus?.({ preventScroll: true });
 	}
 	/** Closes this level and all deeper ones. */
 	closeFrom(level) {
-		if (this.levels.length <= level) return;
+		if (this.levels.length > level) change(() => this.#closeFrom(level));
+	}
+	#closeFrom(level) {
 		if (level > 0 && levelWithFocus(this.levels) >= level) {
 			this.focusLevel(level - 1);
 			if (this.levels.length <= level) return;
 		}
 		while (this.levels.length > level) {
-			this.levels.pop().element.remove();
+			const { element, icons } = this.levels.pop();
+			element.remove();
+			icons.forEach(dropIcon);
 			this.#host.levelClosed?.(this.levels.length);
 		}
 		if (this.active && this.active.level >= level) this.active = this.#host.ownsFocus && level > 0 ? {
@@ -485,6 +622,9 @@ var Engine = class {
 	}
 	/** Opens the submenu of a row. Returns `false` if it is already open. */
 	openSubmenu(level, position) {
+		return change(() => this.#openSubmenu(level, position));
+	}
+	#openSubmenu(level, position) {
 		const parent = this.levels[level];
 		if (parent.openPosition === position) return false;
 		this.closeFrom(level + 1);
@@ -540,7 +680,9 @@ var Engine = class {
 	* move. Submenus and the highlight stay with their rows.
 	*/
 	redraw({ level, x = true, y = true } = {}) {
-		if (!this.levels.length) return;
+		if (this.levels.length) change(() => this.#redraw(level, x, y));
+	}
+	#redraw(level, x, y) {
 		const last = level ?? 1e400;
 		for (let index = level ?? 0; index < this.levels.length; index++) {
 			if (index <= last) this.#redrawLevel(index);
@@ -615,10 +757,7 @@ var Engine = class {
 		let rows = this.#host.rows(index, parent);
 		const keyword = index === 0 ? this.#keyword : "";
 		if (keyword) rows = searchRows(rows, keyword, (row) => this.#host.submenuToSearch(row));
-		const scrollTop = level.list.scrollTop;
-		const now = drawRows(level.list, rows, this.#host.classes);
-		level.rows = now;
-		if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
+		const now = rowsToShow(rows);
 		const find = (position) => {
 			const row = before[position];
 			return findRow(sameObjects ? {
@@ -626,8 +765,27 @@ var Engine = class {
 				certain: true
 			} : row, position, before, now);
 		};
+		level.icons = this.#moveIcons(level.icons, now, find);
+		const scrollTop = level.list.scrollTop;
+		drawRows(level.list, now, level.icons, this.#host.classes);
+		level.rows = now;
+		if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
 		this.#mouse.rowsChanged(index, find);
 		return find;
+	}
+	/** The custom icons for the rows of a level. Those that were there before stay with their rows. */
+	#moveIcons(before, rows, find) {
+		const moved = [];
+		before.forEach((icon, position) => {
+			if (!icon) return;
+			const row = find(position);
+			if (row === -1) dropIcon(icon);
+			else moved[row] = icon;
+		});
+		return rows.map((row, position) => {
+			if (row.customIcon !== void 0) return prepareIcon(moved[position], row.customIcon, this.#host);
+			dropIcon(moved[position]);
+		});
 	}
 	#mark() {
 		this.levels.forEach((level, index) => {
@@ -644,6 +802,7 @@ var Engine = class {
 		const level = {
 			...createLevel(classes, index === 0 ? this.#host.search() : null),
 			rows: [],
+			icons: [],
 			openPosition: -1,
 			x: 0,
 			y: 0,
@@ -669,9 +828,13 @@ var Engine = class {
 			const row = this.locate(event.target);
 			if (row) this.run(row.level, row.position);
 		});
-		level.list.addEventListener("scroll", () => this.#mouse.listScrolled(level));
-		level.input?.addEventListener("input", () => this.#search());
-		document.body.append(level.element);
+		level.list.addEventListener("scroll", () => change(() => this.#mouse.listScrolled(level)));
+		level.input?.addEventListener("input", () => change(() => this.#search()));
+		(this.container ?? document.body).append(level.element);
+		if (this.container) {
+			level.element.popover = "manual";
+			level.element.showPopover();
+		}
 		this.#draw(index, parent, true);
 		place(this, this.#host, index, {
 			x: true,

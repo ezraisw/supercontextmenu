@@ -47,6 +47,12 @@ To see it at work, run the [demo](#development).
 | `items` | `[]` | The items of the menu |
 | `search` | `false` | `true` shows a search box. `{ placeholder: 'Find...' }` also sets its placeholder |
 | `autoClose` | `true` | Closes the menu when an item with an action is clicked |
+| `renderIcon(element, icon)` | | Draws the icons of the items. See [Icons](#icons) |
+| `onOpen()` | | Runs when the menu has opened |
+| `onClose()` | | Runs when the menu has closed, whatever the reason. If an item was clicked, this runs before its action |
+| `container` | `null` | An element to put the menu into, or a function that returns one. See [Dialogs](#dialogs) |
+
+`onOpen`, `onClose` and `renderIcon` can do anything with the menu, such as changing or closing it.
 
 ### Items
 
@@ -55,7 +61,7 @@ To see it at work, run the [demo](#development).
 | `id` | A name for editing the item later. It must be a string, and unique in the menu, including its submenus |
 | `label` | The text of the item |
 | `html` | `true` treats `label` as HTML. Never use it with text from other people, because HTML can run scripts |
-| `icon` | CSS classes of an icon, such as `fa fa-plus` from Font Awesome |
+| `icon` | CSS classes of an icon, such as `fa fa-plus` from Font Awesome. With `renderIcon`, it can be [anything else](#icons) |
 | `action(item, menu)` | Runs when the item is clicked, or chosen with Enter |
 | `items` | The items of a submenu |
 | `disabled` | `true` shows the item faded. It can't be used |
@@ -99,17 +105,68 @@ function openFor(user: User, event: MouseEvent) {
 
 Elsewhere in your code, `MenuItem<User>` is the type of an item. It is either a `MenuOption<User>` or a `MenuSeparator`. `ContextMenuOptions<User>` is the type of what you pass to `new ContextMenu`. Code that doesn't read `data` can leave out `<User>`, because a plain `ContextMenu` or `MenuItem` stands for any kind.
 
+If your menu has [icons of another kind](#icons), their type comes second, as in `MenuItem<User, Icon>`.
+
 The types need TypeScript 5.4 or later.
+
+### Icons
+
+Without `renderIcon`, the `icon` of an item is CSS classes. With it, `icon` can be anything, and you draw it yourself. This works with SVG files, with functions that create an element, and with everything else that can be shown in an element.
+
+```js
+import { createElement, Share2, Upload } from 'lucide';
+
+const menu = new ContextMenu({
+  items: [
+    { label: 'Upload', icon: Upload },
+    { label: 'Share', icon: Share2 },
+  ],
+  renderIcon: (element, icon) => {
+    element.append(createElement(icon));
+  },
+});
+```
+
+`element` has room for 20 by 20 pixels. `renderIcon` runs when the item appears, and again when its `icon` is another value, compared with `===`. It gets a new empty element every time.
+
+If something has to be cleaned up, return a function that does it. It runs before the icon is drawn again and when the item is gone, for example because the menu closed. In that case, `renderIcon` gets the same element again the next time, with whatever you left in it.
+
+```js
+renderIcon: (element, name) => {
+  const animation = startAnimation(element, name);
+  return () => animation.stop();
+},
+```
+
+### Dialogs
+
+The menu also works inside modal dialogs, popovers and fullscreen elements of the browser. If you pass the event to `open`, it finds them by itself. Escape then closes the menu first, and the dialog the next time.
+
+If a dialog is made of other elements, name the one that the menu should be in.
+
+```js
+const menu = new ContextMenu({
+  container: () => document.querySelector('.my-dialog'),
+  items: [{ label: 'Rename' }],
+});
+```
+
+Some things are different there.
+
+- The CSS of the dialog also affects the menu.
+- A click on an item is also a click inside the dialog. If the dialog closes at clicks outside of its box, a click on an item beside it closes it too.
+- Browsers before Chrome 114, Safari 17 and Firefox 125 can't do this. There, the menu stays behind a modal dialog.
 
 ### Methods
 
 | Name | Meaning |
 | --- | --- |
-| `open(event)` | Opens the menu at `event.pageX` and `event.pageY`. Any object with these two numbers works |
+| `open(event)` | Opens the menu at `event.pageX` and `event.pageY`. Any object with these two numbers works. Add `target` if it can be inside a [dialog](#dialogs) |
 | `close()` | Closes the menu and its submenus |
 | `isOpen` | `true` while the menu is open |
 | `items` | The current items, for reading only |
 | `setItems(items)` | Replaces all items |
+| `setOptions(options)` | Changes some of the [options](#options), including `items`. One that is `undefined` gets its default, and one that you don't name stays as it is. `search` and `container` count from the next time that the menu opens, and another `renderIcon` from the next icon |
 | `update(target, changes)` | Changes some properties of one item. `data` and `items` are replaced as a whole |
 | `add(items, place)` | Adds one item or an array of them. `place` is `{ before: target }` or `{ into: target }`. Without it, they go to the end |
 | `remove(target)` | Removes one item |
@@ -139,7 +196,7 @@ menu.remove('mail');
 - `update` can't change an `id`. Setting a property to `undefined` removes it.
 - An unknown `id`, or one that is used twice, throws an error, and nothing changes.
 - Only one menu is open at a time. Opening one closes the other.
-- The menu closes when the user presses Escape or Tab, presses the mouse somewhere else, or scrolls or resizes the window.
+- The menu closes when the user presses Escape or Tab, presses the mouse somewhere else, or scrolls or resizes the window. It also closes when your page hides or removes what the menu is in.
 
 ### Keyboard and screen readers
 

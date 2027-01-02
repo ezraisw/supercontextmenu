@@ -40,6 +40,18 @@
   outline: none;
 }
 
+/* Inside a dialog, menus are popovers, and browsers have a style of their own for those. Without the first rule, the menu
+   would be in the wrong place. The second one gives way to your own rules for .scm-menu. */
+.scm-sized[popover] {
+  inset: auto;
+  margin: 0;
+}
+
+:where(.scm-sized[popover]) {
+  padding: 0;
+  border: none;
+}
+
 .scm-search {
   padding: 6px 6px;
   border-bottom: 1px solid var(--scm-border, #EEEEEE);
@@ -141,6 +153,13 @@
   height: 20px;
   margin-right: 5px;
   user-select: none;
+}
+
+/* Only icons from renderIcon have this class. Their rows have the same height whatever is in them, and get the mouse
+   events, so that code that listens inside an icon doesn't see them before the menu does. */
+.scm-custom {
+  vertical-align: middle;
+  pointer-events: none;
 }
 
 .scm-text {

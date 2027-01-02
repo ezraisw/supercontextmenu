@@ -113,12 +113,12 @@ export function useNamedData(user: User, file: File): void {
   mixed.update('x', { data: 5 });
 }
 
-/** Code that doesn't care about the data takes menus and items of any kind, such as a component around the menu. */
+/** Code that doesn't care about the data takes menus and items of any kind. */
 export function useWithoutData(userMenu: ContextMenu<User>, userItems: MenuItem<User>[], event: MouseEvent): void {
   const openAtMouse = (menu: ContextMenu) => menu.open(event);
   openAtMouse(userMenu);
-  const component = (props: { items: MenuItem[] }) => new ContextMenu({ items: props.items });
-  const menu: ContextMenu = component({ items: userItems });
+  const searchable = (items: MenuItem[]) => new ContextMenu({ items, search: true });
+  const menu: ContextMenu = searchable(userItems);
   const log = (item: MenuOption) => console.log(item.label);
   userMenu.add({ label: 'A', action: log });
 
@@ -126,6 +126,61 @@ export function useWithoutData(userMenu: ContextMenu<User>, userItems: MenuItem<
   const wrong: ContextMenu<User> = menu;
   // @ts-expect-error
   const other: ContextMenu<File> = userMenu;
+}
+
+interface Picture {
+  draw(): string;
+}
+
+/** The type of the icons comes from the items, as for the data. */
+export function useIcons(star: Picture, users: readonly User[]): void {
+  const menu = new ContextMenu({
+    items: [{ label: 'A', icon: star, data: users[0], action: (item) => item.icon?.draw() ?? item.data?.name.trim() }, { separator: true }],
+    renderIcon: (element, icon) => {
+      element.innerHTML = icon.draw();
+      return () => element.remove();
+    },
+  });
+  menu.add({ label: 'B', icon: star }, { before: 'x' });
+  menu.update('x', { icon: undefined });
+  menu.setItems(menu.items);
+  menu.setOptions({ items: [{ icon: star }], search: true, autoClose: undefined, onOpen() {}, onClose: () => menu.close(), container: null });
+  menu.setOptions({ container: () => document.querySelector('dialog') });
+  // @ts-expect-error A text is no picture.
+  menu.add({ label: 'B', icon: 'fa fa-plus' });
+  // @ts-expect-error
+  menu.update('x', { icon: 5 });
+  // @ts-expect-error
+  menu.setItems([{ label: 'B', items: [{ icon: 5 }] }]);
+  // @ts-expect-error
+  menu.setOptions({ items: [{ icon: 5 }] });
+  // @ts-expect-error
+  menu.add({ label: 'B' }, { before: { label: 'A', icon: 5 } });
+  // @ts-expect-error Only a function can clean up.
+  menu.setOptions({ renderIcon: (element, icon) => (element.textContent = icon.draw()) });
+
+  const named = new ContextMenu<User, string | Picture>({ items: users.map((user) => ({ data: user, icon: user.id ? star : 'fa', action: (item) => item.data?.name })) });
+  named.setOptions({ renderIcon: (element, icon) => void (typeof icon === 'string' ? (element.className += icon) : icon.draw()) });
+  // @ts-expect-error
+  new ContextMenu<User, Picture>({ items: [{ icon: 'fa' }] });
+
+  // A menu with any icons fits where a plain one is expected, but not the other way round.
+  const plain: ContextMenu = menu;
+  const options: ContextMenuOptions = {} as ContextMenuOptions<User, Picture>;
+  // @ts-expect-error
+  const wrong: ContextMenu<User, Picture> = plain;
+  // @ts-expect-error
+  const other: ContextMenu<User | undefined, string> = menu;
+}
+
+/** What can be passed to open. */
+export function useOpen(menu: ContextMenu, event: MouseEvent, element: Element): void {
+  menu.open(event);
+  menu.open({ pageX: 1, pageY: 2 });
+  menu.open({ pageX: 1, pageY: 2, target: element });
+  menu.open({ pageX: 1, pageY: 2, target: null });
+  // @ts-expect-error
+  menu.open({ target: element });
 }
 
 export function useSuperCm(superCm: SuperCm, users: User[], event: MouseEvent): void {

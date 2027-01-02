@@ -11,8 +11,10 @@ test('the modules load on a server, where there is no window', () => {
   const code = `
     import { ContextMenu } from 'supercontextmenu';
     import { createSuperCm } from 'supercontextmenu/compat';
-    const menu = new ContextMenu({ items: [{ id: 'a', label: 'A' }] });
+    const menu = new ContextMenu({ items: [{ id: 'a', label: 'A', icon: 1 }], renderIcon() {}, onClose() {} });
     menu.update('a', { label: 'B' });
+    menu.setOptions({ search: true });
+    menu.destroy();
     console.log([typeof window, menu.isOpen, menu.items[0].label, createSuperCm().isOpen()].join(' '));
   `;
   const output = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: root, encoding: 'utf8' });

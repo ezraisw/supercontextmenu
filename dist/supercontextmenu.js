@@ -1,4 +1,28 @@
 import { n as visibleText, t as Engine } from "./engine.js";
+// src/container.ts
+/** What browsers show on top of the page. Menus in `body` are behind it, and can't be used if it is a modal dialog. */
+var TOP_LAYER = ":modal, :popover-open, :fullscreen";
+/** The element that contains this one, also if that is outside of a shadow root. */
+function above(element) {
+	const root = element.getRootNode();
+	return element.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+}
+/**
+* Finds out where a menu has to go to be usable. `null` means `body`, as usual.
+*
+* `wanted` is what the page asked for, and `target` is where the menu was opened.
+*/
+function findContainer(wanted, target) {
+	if (!("showPopover" in HTMLElement.prototype)) return null;
+	const start = target instanceof Element && target.isConnected ? target : document.activeElement;
+	const container = wanted ?? coverAround(start);
+	return container?.isConnected && !container.contains(document.body) ? container : null;
+}
+/** The nearest element around this one that is shown on top of the page. Menus don't count. */
+function coverAround(start) {
+	for (let element = start; element; element = above(element)) if (element.matches(TOP_LAYER) && !element.matches(".scm-menu")) return element;
+	return null;
+}
 // src/items.ts
 /** Copies items and their submenus. The `data` of an item is shared with the copy. */
 function copyItems(items) {
@@ -91,9 +115,11 @@ var classes = {
 	text: "scm-text",
 	line: "scm-line scm-tight"
 };
-function toRow(item) {
+/** `customIcons` says whether the page draws the icons itself. */
+function toRow(item, customIcons) {
 	const label = item.label ? String(item.label) : "";
 	const html = !!item.html;
+	const icon = item.separator ? void 0 : item.icon ?? void 0;
 	return {
 		key: item.id ?? item,
 		certain: item.id != null,
@@ -103,17 +129,20 @@ function toRow(item) {
 		submenu: Array.isArray(item.items),
 		label,
 		html,
-		icon: item.icon ?? "",
+		icon: customIcons ? "" : String(icon ?? ""),
+		customIcon: customIcons ? icon : void 0,
 		text: item.separator ? "" : visibleText(label, html)
 	};
 }
-/** A context menu. TypeScript finds out the type of `data` from the items. */
+/** A context menu. TypeScript finds out the types of `data` and `icon` from the items. */
 var ContextMenu = class {
 	#tree;
+	#options;
 	#engine;
-	constructor({ items = [], search = false, autoClose = true } = {}) {
+	constructor({ items = [], ...options } = {}) {
 		this.#tree = new ItemTree(items);
-		const below = (row) => (row ? row.source.items ?? [] : this.#tree.items).map(toRow);
+		this.#options = options;
+		const below = (row) => (row ? row.source.items ?? [] : this.#tree.items).map((item) => toRow(item, !!this.#options.renderIcon));
 		this.#engine = new Engine({
 			classes,
 			ownsFocus: true,
@@ -123,18 +152,29 @@ var ContextMenu = class {
 				const item = row.source;
 				return item.action ? () => item.action(item, this) : null;
 			},
-			autoClose: () => autoClose,
-			search: () => search ? { placeholder: search !== true && search.placeholder || "Search..." } : null,
+			autoClose: () => this.#options.autoClose ?? true,
+			search: () => {
+				const { search } = this.#options;
+				return search ? { placeholder: search !== true && search.placeholder || "Search..." } : null;
+			},
 			size: () => ({
 				minWidth: null,
 				maxHeight: null,
 				zIndex: null
-			})
+			}),
+			drawIcon: (element, icon) => this.#options.renderIcon?.(element, icon),
+			opened: () => this.#options.onOpen?.(),
+			closed: () => this.#options.onClose?.()
 		});
 	}
-	/** Opens the menu at the position of an event, or of any object with these two numbers. */
+	/**
+	* Opens the menu at the position of an event, or of any object with these two numbers. `target` says where the menu
+	* was opened, so that it can find the dialog around it. Without it, the menu looks at the element with the focus.
+	*/
 	open(event) {
-		this.#engine.open(event.pageX, event.pageY);
+		const { container } = this.#options;
+		const wanted = typeof container === "function" ? container() : container;
+		this.#engine.open(event.pageX, event.pageY, findContainer(wanted, event.target));
 	}
 	/** Closes the menu and its submenus. */
 	close() {
@@ -149,7 +189,17 @@ var ContextMenu = class {
 	}
 	/** Replaces all items. Submenus stay open if their item is still there. */
 	setItems(items) {
-		this.#tree = new ItemTree(items);
+		this.setOptions({ items });
+	}
+	/**
+	* Changes some of the options. One that is `undefined` gets its default, and one that isn't named stays as it is.
+	* `search` and `container` count from the next time that the menu opens, and everything else at once. Another
+	* `renderIcon` doesn't draw the icons again that are already there.
+	*/
+	setOptions(options) {
+		const { items = [], ...others } = options;
+		if ("items" in options) this.#tree = new ItemTree(items);
+		Object.assign(this.#options, others);
 		this.#engine.redraw();
 	}
 	/** Changes some properties of an item. A property that is set to `undefined` is removed. */

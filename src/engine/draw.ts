@@ -1,3 +1,4 @@
+import type { CustomIcon } from './icons';
 import type { Classes, Row } from './types';
 
 /** The one row of a level that has nothing to show. */
@@ -41,20 +42,23 @@ export function createLevel(classes: Classes, search: { placeholder: string } | 
   return { element, input, list };
 }
 
-/** Shows the rows in the list and returns what it drew, which is never nothing. Row elements are used again. */
-export function drawRows(list: HTMLElement, rows: Row[], classes: Classes): Row[] {
-  const shown = rows.length ? rows : [EMPTY];
-  shown.forEach((row, position) => {
+/** What a level shows for these rows, which is never nothing. */
+export const rowsToShow = (rows: Row[]): Row[] => (rows.length ? rows : [EMPTY]);
+
+/** Shows the rows in the list. Row elements are used again. `icons` are the custom icons of the rows. */
+export function drawRows(list: HTMLElement, rows: Row[], icons: (CustomIcon | undefined)[], classes: Classes): void {
+  rows.forEach((row, position) => {
     const element = list.children[position] ?? list.appendChild(document.createElement('div'));
-    drawRow(element, row, classes);
+    drawRow(element, row, icons[position]?.element, classes);
   });
-  while (list.children.length > shown.length) list.lastElementChild!.remove();
-  return shown;
+  while (list.children.length > rows.length) list.lastElementChild!.remove();
 }
 
-function drawRow(element: Element, row: Row, classes: Classes): void {
+function drawRow(element: Element, row: Row, customIcon: Element | undefined, classes: Classes): void {
   const opens = row.submenu && !row.disabled && !row.separator;
-  element.replaceChildren();
+  // A custom icon that is in its place isn't moved, because that would start its animations again.
+  if (customIcon && element.firstChild === customIcon) while (customIcon.nextSibling) customIcon.nextSibling.remove();
+  else element.replaceChildren(...(customIcon ? [customIcon] : []));
   element.className = row.separator
     ? classes.separator
     : row.disabled

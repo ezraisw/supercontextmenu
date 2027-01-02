@@ -57,7 +57,8 @@ export function place(engine: Engine, host: Host, index: number, moves: Moves): 
   // At the right edge of the page, the menu could not take the width it needs.
   style.left = '0px';
   style.top = '0px';
-  const origin = findOrigin();
+  // In the top layer of the browser, nothing on the page moves the corner.
+  const origin = engine.container ? { x: 0, y: 0 } : findOrigin();
   const width = outerSize(element, 'width');
   const height = outerSize(element, 'height');
 

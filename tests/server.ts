@@ -8,7 +8,8 @@ import { createServer } from 'vite';
  */
 export default async function startServer() {
   // Without `hmr: false`, saving a file during a test run would reload all pages and close their menus.
-  const server = await createServer({ server: { port: 4179, hmr: false } });
+  // The tests check errors of the pages themselves, and some cause them on purpose, so Vite doesn't have to print them.
+  const server = await createServer({ server: { port: 4179, hmr: false, forwardConsole: false } });
   await server.listen();
   // playwright.config.ts reads this in the worker processes, which start later.
   process.env.TEST_URL = server.resolvedUrls!.local[0];

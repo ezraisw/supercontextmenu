@@ -3,7 +3,7 @@ export interface StoredItem {
   id?: string | null;
   label?: string | null;
   html?: boolean;
-  icon?: string;
+  icon?: unknown;
   action?: (item: any, menu: any) => void;
   items?: readonly StoredItem[];
   disabled?: boolean;

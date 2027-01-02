@@ -15,6 +15,8 @@ export interface Row {
   html: boolean;
   /** Classes of the icon, or an empty string. */
   icon: string;
+  /** An icon that the host draws itself, or `undefined`. */
+  customIcon?: unknown;
   /** What search looks at. An empty text is never found. */
   text: string;
 }
@@ -57,4 +59,10 @@ export interface Host {
   /** Called before the first `rows()` of that level. */
   levelOpened?(level: number, parent: Row | null): void;
   levelClosed?(level: number): void;
+  /** Draws a `customIcon` into its element. If it returns a function, that one cleans up. */
+  drawIcon?(element: HTMLElement, icon: unknown): unknown;
+  /** Called when the menu is open and has the focus. */
+  opened?(): void;
+  /** Called when the menu is closed and the focus is back. Only after `opened`. */
+  closed?(): void;
 }

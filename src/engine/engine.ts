@@ -1,5 +1,7 @@
-import { createLevel, drawRows, markRows } from './draw';
+import { afterChange, attempt, change } from './change';
+import { createLevel, drawRows, markRows, rowsToShow } from './draw';
 import { focusLevel, levelWithFocus, makeFocusable, nameHighlighted } from './focus';
+import { dropIcon, prepareIcon, type CustomIcon } from './icons';
 import { listenToKeys } from './keyboard';
 import { findRow, usable } from './match';
 import { listenToMouse, type Mouse } from './mouse';
@@ -14,6 +16,8 @@ export interface Level {
   readonly list: HTMLElement;
   /** The rows as they were last drawn. */
   rows: Row[];
+  /** The custom icons, at the positions of their rows. */
+  icons: (CustomIcon | undefined)[];
   /** The position of the row whose submenu is open, or -1. */
   openPosition: number;
   /** Where the level is on the page. */
@@ -42,8 +46,12 @@ export class Engine {
   readonly levels: Level[] = [];
   /** Where the first menu was opened, on the page. */
   start = { x: 0, y: 0 };
+  /** What the menu is inside of instead of the body. It is then in the top layer of the browser, as a popover. */
+  container: Element | null = null;
   active: Active | null = null;
   #host: Host;
+  /** The time that the menu is open now, or was last. `told` says whether the host knows that it opened. */
+  #opening = { told: false, over: true };
   #listeners = new AbortController();
   /** Whether the handlers of the page on document run after those of the menu. See `listenFromNowOn`. */
   #listensAlways = false;
@@ -67,21 +75,62 @@ export class Engine {
     return !!this.levels[0]?.element.isConnected;
   }
 
-  open(x: number, y: number): void {
-    current?.close();
+  open(x: number, y: number, container: Element | null = null): void {
+    change(() => this.#open(x, y, container));
+  }
+
+  #open(x: number, y: number, container: Element | null): void {
+    if (current) current.#end(true);
+    this.#focusedBefore = document.activeElement;
+    if (current) {
+      // The focus went back, and the page answered that by opening another menu.
+      this.#focusedBefore = current.#focusedBefore;
+      current.#end(false);
+    }
     current = this;
     this.start = { x, y };
-    this.#focusedBefore = document.activeElement;
+    this.container = container;
+    const opening = { told: false, over: false };
+    this.#opening = opening;
     this.#listeners = new AbortController();
     const { signal } = this.#listeners;
     if (!this.#listensAlways) {
       this.#listen({ signal });
-      // The keys come first here, so that shortcuts of the page can see that the menu used them.
-      listenToKeys(this, { signal, capture: true });
+      // The keys come first here, so that shortcuts of the page can see that the menu used them. Inside a dialog, they
+      // also have to come before those of the dialog, because it would close at Escape.
+      listenToKeys(this, container ? window : document, { signal, capture: true });
     }
     this.#mouse = listenToMouse(this, signal);
     this.#openLevel(null);
     this.focusLevel(0);
+    // When the focus moved, the page can already have closed the menu.
+    if (this.#host.ownsFocus && !opening.over) this.#watchContainer(signal);
+    afterChange(() => {
+      if (opening.over) return;
+      opening.told = true;
+      attempt(() => this.#host.opened?.());
+    });
+  }
+
+  /** Closes the menu if the page closes, hides or removes what it is in. */
+  #watchContainer(signal: AbortSignal): void {
+    const { element } = this.levels[0]!;
+    const observer = new ResizeObserver(() => {
+      if (!element.getClientRects().length) this.close();
+    });
+    observer.observe(element);
+    signal.addEventListener('abort', () => observer.disconnect());
+
+    // A dialog or popover that fades out can still be seen for a moment, but these events come at once.
+    const { container } = this;
+    const ended = (event: Event) => {
+      // Something inside can send such an event too.
+      if (event.target !== container) return;
+      // The event of a dialog comes late, so the page can already have shown it again.
+      const isClosed = event.type === 'close' ? !(container as HTMLDialogElement).open : (event as ToggleEvent).newState === 'closed';
+      if (isClosed) this.close();
+    };
+    for (const type of ['close', 'toggle']) container?.addEventListener(type, ended, { signal });
   }
 
   /**
@@ -91,7 +140,7 @@ export class Engine {
   listenFromNowOn(): void {
     this.#listensAlways = true;
     this.#listen({});
-    listenToKeys(this, {});
+    listenToKeys(this, document, {});
   }
 
   /** Closes the menu when something happens outside. */
@@ -104,25 +153,38 @@ export class Engine {
 
   /** Closes the menu. The focus goes back to where it was, unless the page has moved it in the meantime. */
   close(returnFocus = true): void {
-    if (!this.levels.length) return;
+    if (this.levels.length) change(() => this.#end(returnFocus));
+  }
+
+  #end(returnFocus: boolean): void {
     const hasFocus = this.#host.ownsFocus && levelWithFocus(this.levels) !== -1;
+    const opening = this.#opening;
+    opening.over = true;
     this.#listeners.abort();
     this.closeFrom(0);
     current = null;
+    afterChange(() => {
+      if (opening.told) attempt(() => this.#host.closed?.());
+    });
     // Not only HTML elements can have the focus, but also SVG ones.
     if (hasFocus && returnFocus) (this.#focusedBefore as HTMLOrSVGElement | null)?.focus?.({ preventScroll: true });
   }
 
   /** Closes this level and all deeper ones. */
   closeFrom(level: number): void {
-    if (this.levels.length <= level) return;
+    if (this.levels.length > level) change(() => this.#closeFrom(level));
+  }
+
+  #closeFrom(level: number): void {
     if (level > 0 && levelWithFocus(this.levels) >= level) {
       this.focusLevel(level - 1);
       // The page can answer a moving focus by closing the whole menu.
       if (this.levels.length <= level) return;
     }
     while (this.levels.length > level) {
-      this.levels.pop()!.element.remove();
+      const { element, icons } = this.levels.pop()!;
+      element.remove();
+      icons.forEach(dropIcon);
       this.#host.levelClosed?.(this.levels.length);
     }
     if (this.active && this.active.level >= level) {
@@ -142,6 +204,10 @@ export class Engine {
 
   /** Opens the submenu of a row. Returns `false` if it is already open. */
   openSubmenu(level: number, position: number): boolean {
+    return change(() => this.#openSubmenu(level, position));
+  }
+
+  #openSubmenu(level: number, position: number): boolean {
     const parent = this.levels[level]!;
     if (parent.openPosition === position) return false;
     this.closeFrom(level + 1);
@@ -198,7 +264,10 @@ export class Engine {
    * move. Submenus and the highlight stay with their rows.
    */
   redraw({ level, x = true, y = true }: { level?: number; x?: boolean; y?: boolean } = {}): void {
-    if (!this.levels.length) return;
+    if (this.levels.length) change(() => this.#redraw(level, x, y));
+  }
+
+  #redraw(level: number | undefined, x: boolean, y: boolean): void {
     const last = level ?? Infinity;
     for (let index = level ?? 0; index < this.levels.length; index++) {
       // Deeper levels still have to follow their rows.
@@ -275,18 +344,36 @@ export class Engine {
     let rows = this.#host.rows(index, parent);
     const keyword = index === 0 ? this.#keyword : '';
     if (keyword) rows = searchRows(rows, keyword, (row) => this.#host.submenuToSearch(row));
-    const scrollTop = level.list.scrollTop;
-    const now = drawRows(level.list, rows, this.#host.classes);
-    level.rows = now;
-    // A list that became shorter can't stay where it was. That is not the user scrolling.
-    if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
-
+    const now = rowsToShow(rows);
     const find = (position: number) => {
       const row = before[position]!;
       return findRow(sameObjects ? { ...row, certain: true } : row, position, before, now);
     };
+    level.icons = this.#moveIcons(level.icons, now, find);
+    const scrollTop = level.list.scrollTop;
+    drawRows(level.list, now, level.icons, this.#host.classes);
+    level.rows = now;
+    // A list that became shorter can't stay where it was. That is not the user scrolling.
+    if (level.list.scrollTop !== scrollTop) level.scrollTop = level.list.scrollTop;
     this.#mouse!.rowsChanged(index, find);
     return find;
+  }
+
+  /** The custom icons for the rows of a level. Those that were there before stay with their rows. */
+  #moveIcons(before: Level['icons'], rows: Row[], find: (position: number) => number): Level['icons'] {
+    const moved: Level['icons'] = [];
+    before.forEach((icon, position) => {
+      // Finding a row takes time, and long menus often have no custom icons.
+      if (!icon) return;
+      const row = find(position);
+      if (row === -1) dropIcon(icon);
+      else moved[row] = icon;
+    });
+    return rows.map((row, position) => {
+      if (row.customIcon !== undefined) return prepareIcon(moved[position], row.customIcon, this.#host);
+      dropIcon(moved[position]);
+      return undefined;
+    });
   }
 
   #mark(): void {
@@ -303,7 +390,7 @@ export class Engine {
     const { classes } = this.#host;
     this.#host.levelOpened?.(index, parent);
     const elements = createLevel(classes, index === 0 ? this.#host.search() : null);
-    const level: Level = { ...elements, rows: [], openPosition: -1, x: 0, y: 0, placed: false, scrollTop: 0 };
+    const level: Level = { ...elements, rows: [], icons: [], openPosition: -1, x: 0, y: 0, placed: false, scrollTop: 0 };
     if (this.#host.ownsFocus) makeFocusable(level, `${this.#id}-${index}`);
     this.levels.push(level);
     this.active = { level: index, position: -1, by: 'keyboard' };
@@ -323,10 +410,14 @@ export class Engine {
       const row = this.locate(event.target);
       if (row) this.run(row.level, row.position);
     });
-    level.list.addEventListener('scroll', () => this.#mouse!.listScrolled(level));
-    level.input?.addEventListener('input', () => this.#search());
+    level.list.addEventListener('scroll', () => change(() => this.#mouse!.listScrolled(level)));
+    level.input?.addEventListener('input', () => change(() => this.#search()));
 
-    document.body.append(level.element);
+    (this.container ?? document.body).append(level.element);
+    if (this.container) {
+      level.element.popover = 'manual';
+      level.element.showPopover();
+    }
     this.#draw(index, parent, true);
     place(this, this.#host, index, { x: true, y: true });
     this.#mark();

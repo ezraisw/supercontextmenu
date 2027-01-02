@@ -1,9 +1,11 @@
+import { change } from './change';
 import type { Engine } from './engine';
 import { usable } from './match';
 
 /** Handles the keys of an open menu, wherever the focus is. */
-export function listenToKeys(engine: Engine, options: AddEventListenerOptions): void {
-  document.addEventListener(
+export function listenToKeys(engine: Engine, target: Window | Document, options: AddEventListenerOptions): void {
+  // Both targets have this event, but TypeScript doesn't find a signature that fits both.
+  (target as Document).addEventListener(
     'keydown',
     (event) => {
       // In Japanese or Chinese, for example, Enter also confirms the word that is being typed. Safari sends that key
@@ -18,31 +20,26 @@ export function listenToKeys(engine: Engine, options: AddEventListenerOptions): 
         case 'ArrowUp':
         case 'ArrowDown':
           event.preventDefault();
-          moveHighlight(engine, event.key === 'ArrowDown' ? 1 : -1);
+          change(() => moveHighlight(engine, event.key === 'ArrowDown' ? 1 : -1));
           break;
         case 'ArrowRight':
           if (!active || !row?.submenu) break;
           event.preventDefault();
-          if (engine.openSubmenu(active.level, active.position)) engine.focusLevel(active.level + 1);
+          change(() => engine.openSubmenu(active.level, active.position) && engine.focusLevel(active.level + 1));
           break;
-        case 'ArrowLeft': {
+        case 'ArrowLeft':
           if (!active || active.level === 0) break;
           event.preventDefault();
-          const parent = active.level - 1;
-          const position = engine.levels[parent]!.openPosition;
-          engine.closeFrom(active.level);
-          // Closing moves the focus, and the page can answer that by closing the whole menu.
-          if (!engine.isOpen) break;
-          engine.highlight(parent, position, 'keyboard');
-          engine.focusLevel(parent);
+          change(() => goBack(engine, active.level));
           break;
-        }
         case 'Enter':
           event.preventDefault();
           // A real click, so that the page sees it like one with the mouse.
           if (active && row) (engine.levels[active.level]!.list.children[active.position] as HTMLElement).click();
           break;
         case 'Escape':
+          // Without this, the dialog around the menu would close too.
+          if (engine.container) event.preventDefault();
           engine.close();
           break;
         case 'Tab':
@@ -53,6 +50,17 @@ export function listenToKeys(engine: Engine, options: AddEventListenerOptions): 
     },
     options,
   );
+}
+
+/** Closes a submenu and highlights the row it belongs to. */
+function goBack(engine: Engine, level: number): void {
+  const parent = level - 1;
+  const position = engine.levels[parent]!.openPosition;
+  engine.closeFrom(level);
+  // Closing moves the focus, and the page can answer that by closing the whole menu.
+  if (!engine.isOpen) return;
+  engine.highlight(parent, position, 'keyboard');
+  engine.focusLevel(parent);
 }
 
 /** Highlights the next usable row, and starts over at the other end. Nothing happens if there is none. */
