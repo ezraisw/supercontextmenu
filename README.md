@@ -208,7 +208,9 @@ menu.remove('mail');
 | Escape | Closes the menu |
 | Tab | Closes the menu and goes on in the page |
 
-An open menu has the keyboard focus. When it closes, the focus goes back to where it was, unless the user pressed something else. Screen readers get the ARIA roles and states that they need.
+An open menu has the keyboard focus. When it closes, the focus goes back to where it was, unless the user pressed something else.
+
+The menu has ARIA roles and states for screen readers. The roles are `menu`, `menuitem` and `separator`. The states tell which item is highlighted, which ones are disabled, and whether a submenu is open. Icons are hidden from screen readers, so an item always needs a label.
 
 ## Styling
 
@@ -266,6 +268,7 @@ Many bugs are gone, among them a page that froze, menus in the wrong place and e
 - jQuery's `.trigger()` on the menu's own elements has no effect anymore, except for `click`.
 - jQuery's `.trigger()` on `window` or `document`, such as `$(window).trigger('resize')`, no longer closes the menu. Real resizing and scrolling still do.
 - Right-clicking inside the menu no longer shows the browser's own menu, except in the search box.
+- The menu has ARIA roles now, so screen readers can recognize its items, disabled options and submenus. They aren't told which option is highlighted, because `superCm` doesn't take the keyboard focus. `ContextMenu` does.
 - Internet Explorer 11 is not supported anymore.
 
 ### Creating a menu
