@@ -262,7 +262,7 @@ Many bugs are gone, among them a page that froze, menus in the wrong place and e
 - Typing in the search box now highlights the first result. Enter runs it, and Down goes to the second one. Before, Enter did nothing, and Down went to the first result.
 - A submenu moves along or closes when its option changes.
 - A tall menu that opens under the mouse highlights nothing until the mouse moves.
-- Code of yours that listens on `body`, or on `document` without jQuery, no longer sees `mousedown` and `contextmenu` from inside the menu. The same goes for jQuery handlers made for its elements, such as `$(document).on('mousedown', '.context-menu-option', ...)`.
+- Your event listeners on `body` no longer get `mousedown` and `contextmenu` events from inside the menu. The same goes for listeners on `document` that you added without jQuery, and for jQuery handlers made for the menu's elements, such as `$(document).on('mousedown', '.context-menu-option', ...)`.
 - jQuery's `.trigger()` on the menu's own elements has no effect anymore, except for `click`.
 - jQuery's `.trigger()` on `window` or `document`, such as `$(window).trigger('resize')`, no longer closes the menu. Real resizing and scrolling still do.
 - Right-clicking inside the menu no longer shows the browser's own menu, except in the search box.
