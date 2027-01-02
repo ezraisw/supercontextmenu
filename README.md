@@ -4,7 +4,7 @@ Context menus for web pages, with submenus, search, icons and keyboard control. 
 
 <img src="demo/menu.png" width="446" alt="A context menu with icons, a disabled item and two open submenus">
 
-Version 2 is a rewrite without jQuery. If you already use `superCm`, see [If you already use superCm](#if-you-already-use-supercm).
+Version 2 is a rewrite without jQuery. `superCm` from version 1 still works, but [a few things are different](#if-you-already-use-supercm).
 
 ## Getting started
 
@@ -105,13 +105,13 @@ function openFor(user: User, event: MouseEvent) {
 
 Elsewhere in your code, `MenuItem<User>` is the type of an item. It is either a `MenuOption<User>` or a `MenuSeparator`. `ContextMenuOptions<User>` is the type of what you pass to `new ContextMenu`. Code that doesn't read `data` can leave out `<User>`, because a plain `ContextMenu` or `MenuItem` stands for any kind.
 
-If your menu has [icons of another kind](#icons), their type comes second, as in `MenuItem<User, Icon>`.
+If your menu has [icons of another kind](#icons), their type comes second, as in `MenuItem<User, Icon>`. If you name one of the two types in `new ContextMenu`, name both, as in `new ContextMenu<User, Icon>(...)`.
 
 The types need TypeScript 5.4 or later.
 
 ### Icons
 
-Without `renderIcon`, the `icon` of an item is CSS classes. With it, `icon` can be anything, and you draw it yourself. This works with SVG files, with functions that create an element, and with everything else that can be shown in an element.
+Without `renderIcon`, the `icon` of an item is CSS classes. With it, `icon` can be anything, because you draw it yourself. It can be an SVG file, for example, or a function that creates an element.
 
 ```js
 import { createElement, Share2, Upload } from 'lucide';
@@ -129,7 +129,7 @@ const menu = new ContextMenu({
 
 `element` has room for 20 by 20 pixels. `renderIcon` runs when the item appears, and again when its `icon` is another value, compared with `===`. It gets a new empty element every time.
 
-If something has to be cleaned up, return a function that does it. It runs before the icon is drawn again and when the item is gone, for example because the menu closed. In that case, `renderIcon` gets the same element again the next time, with whatever you left in it.
+If something has to be cleaned up, return a function that does it. It runs before the icon is drawn again. It also runs when the item is gone, for example because the menu closed. With such a function, `renderIcon` gets the same element again the next time, with whatever you left in it.
 
 ```js
 renderIcon: (element, name) => {
@@ -166,7 +166,7 @@ Some things are different there.
 | `isOpen` | `true` while the menu is open |
 | `items` | The current items, for reading only |
 | `setItems(items)` | Replaces all items |
-| `setOptions(options)` | Changes some of the [options](#options), including `items`. One that is `undefined` gets its default, and one that you don't name stays as it is. `search` and `container` count from the next time that the menu opens, and another `renderIcon` from the next icon |
+| `setOptions(options)` | Changes some of the [options](#options), including `items`. Options that you don't name stay as they are, and `undefined` brings back the default. A new `search` or `container` counts when the menu opens the next time. A new `renderIcon` only draws icons that come later |
 | `update(target, changes)` | Changes some properties of one item. `data` and `items` are replaced as a whole |
 | `add(items, place)` | Adds one item or an array of them. `place` is `{ before: target }` or `{ into: target }`. Without it, they go to the end |
 | `remove(target)` | Removes one item |
@@ -191,12 +191,12 @@ menu.remove('mail');
 ### Good to know
 
 - For a menu that depends on what was clicked, call `setItems` before `open`.
-- Edits show at once. They keep the highlight, the open submenu, the scroll position and the search text, and they also work while the menu is closed.
+- Edits show at once, without losing the highlight, the open submenu, the scroll position or the search text. They also work while the menu is closed.
 - The menu copies the items you give it, so your own arrays and objects never change. To change an item later, use `update`.
 - `update` can't change an `id`. Setting a property to `undefined` removes it.
-- An unknown `id`, or one that is used twice, throws an error, and nothing changes.
+- An unknown `id` throws an error, and so does one that is used twice. Nothing changes then.
 - Only one menu is open at a time. Opening one closes the other.
-- The menu closes when the user presses Escape or Tab, presses the mouse somewhere else, or scrolls or resizes the window. It also closes when your page hides or removes what the menu is in.
+- The menu closes when the user presses Escape or Tab, clicks somewhere else, scrolls the page, or resizes the window. It also closes when your page hides or removes what the menu is in.
 
 ### Keyboard and screen readers
 
@@ -208,7 +208,7 @@ menu.remove('mail');
 | Escape | Closes the menu |
 | Tab | Closes the menu and goes on in the page |
 
-An open menu has the keyboard focus. When it closes, the focus goes back to where it was. Menus, items and their states have the ARIA roles and attributes that screen readers need.
+An open menu has the keyboard focus. When it closes, the focus goes back to where it was, unless the user pressed something else. Screen readers get the ARIA roles and states that they need.
 
 ## Styling
 
@@ -236,9 +236,9 @@ Set these variables anywhere in your own CSS, for example on `:root`.
 
 For everything else, use the classes in [style.css](src/style.css). They all start with `scm-`.
 
-## If you already use superCm
+## If you already use `superCm`
 
-`superCm` still works, with the same functions and settings and without jQuery. Replace `context-menu.min.js` and `context-menu.min.css` with the ones from the [dist](dist) folder. If you made your own version of the old stylesheet, you can keep it and replace only the script. The old class names are still there.
+`superCm` no longer needs jQuery. Its functions and settings are still the same. Replace `context-menu.min.js` and `context-menu.min.css` with the files from the [dist](dist) folder. If you made your own version of the old stylesheet, replace only the script. Your version still works, because the old class names are still there.
 
 ```html
 <link rel="stylesheet" href="context-menu.min.css">
@@ -257,9 +257,9 @@ const superCm = createSuperCm();
 
 Many bugs are gone, among them a page that froze, menus in the wrong place and errors in the console. These changes can affect your page.
 
-- Labels are plain text now, so a label can no longer run scripts. HTML tags and codes such as `&amp;` show up literally. If your labels contain HTML, and none of it comes from other people, `superCm.settings.htmlLabels = true` brings it back.
+- Labels are plain text now, so a label can no longer run scripts. HTML tags and codes such as `&amp;` show up literally. If your labels contain HTML that never comes from other people, `superCm.settings.htmlLabels = true` brings it back.
 - DOM elements and jQuery objects no longer work as labels.
-- Typing in the search box highlights the first result, so Enter runs it, and Down goes to the second one. Before, nothing was highlighted, Enter did nothing, and Down went to the first result.
+- Typing in the search box now highlights the first result. Enter runs it, and Down goes to the second one. Before, Enter did nothing, and Down went to the first result.
 - A submenu moves along or closes when its option changes.
 - A tall menu that opens under the mouse highlights nothing until the mouse moves.
 - Code of yours that listens on `body`, or on `document` without jQuery, no longer sees `mousedown` and `contextmenu` from inside the menu. The same goes for jQuery handlers made for its elements, such as `$(document).on('mousedown', '.context-menu-option', ...)`.
@@ -288,7 +288,11 @@ document.addEventListener('contextmenu', (event) => {
 });
 ```
 
-`createMenu` also takes jQuery events. In `action`, `option` and `this` are your own option object, `contextMenuIndex` is 0 for the first menu and one more for each submenu, and `optionIndex` is the position in that menu. After a search, it is the position in the results, so use `option` to find out what was chosen.
+`createMenu` also takes jQuery events. `action` gets three arguments.
+
+- `option` is your own option object. So is `this`.
+- `contextMenuIndex` is 0 for the first menu, 1 for its submenu, and so on.
+- `optionIndex` is the position in that menu. After a search, it is the position in the results, so use `option` to find out what was chosen.
 
 ### Settings
 
@@ -305,7 +309,7 @@ Change the properties of `superCm.settings` one by one.
 
 ### Functions
 
-`level` is 0 for the first menu and one more for each submenu. Changes to options show after `updateMenu()`. Functions with a `level` throw an error if that level isn't open.
+`level` is 0 for the first menu, 1 for its submenu, and so on. Changes to options show after `updateMenu()`. Functions with a `level` throw an error if that level isn't open.
 
 | Function | What it does |
 | --- | --- |
@@ -331,7 +335,7 @@ npm test
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Opens the demo |
+| `npm run dev` | Opens the demo. It uses the files in `dist`, so run `npm run build` after a change |
 | `npm test` | Builds `dist` and runs all tests in Chromium, Firefox and WebKit |
 | `npm run build` | Builds `dist`, which is part of the repository |
 | `npm run check` | Checks the types |
